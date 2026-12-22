@@ -1,3 +1,4 @@
+import gc
 import math
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,24 @@ _TRANSFORM = transforms.Compose(
         transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
     ]
 )
+
+
+_MODEL_CACHE: dict[str, tuple[torch.nn.Module, list[str], float, str]] = {}
+
+
+def _get_cached_model(ckpt_path: Path, default_ood_thresh: float) -> tuple[torch.nn.Module, list[str], float, str]:
+    key = str(ckpt_path.resolve())
+    if key not in _MODEL_CACHE:
+        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+        classes: list[str] = ckpt["classes"]
+        model = build_model(ckpt["architecture"], num_classes=len(classes), pretrained=False)
+        clean_sd = {k: v for k, v in ckpt["model_state_dict"].items() if not k.startswith("_target.")}
+        model.load_state_dict(clean_sd, strict=False)
+        model.eval()
+        ood_thresh = float(ckpt.get("ood_energy_threshold", default_ood_thresh))
+        name = str(ckpt.get("master_model_name", ckpt["architecture"]))
+        _MODEL_CACHE[key] = (model, classes, ood_thresh, name)
+    return _MODEL_CACHE[key]
 
 
 def run_inference(
@@ -52,13 +71,7 @@ def run_inference(
             "disclaimer": DISCLAIMER,
         }
 
-    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
-    classes: list[str] = ckpt["classes"]
-    ood_energy_threshold = float(ckpt.get("ood_energy_threshold", ood_energy_threshold))
-    model = build_model(ckpt["architecture"], num_classes=len(classes), pretrained=False)
-    clean_sd = {k: v for k, v in ckpt["model_state_dict"].items() if not k.startswith("_target.")}
-    model.load_state_dict(clean_sd, strict=False)
-    model.eval()
+    model, classes, ood_energy_threshold, cached_name = _get_cached_model(ckpt_path, ood_energy_threshold)
 
     img = quality["image"]
     tensor = _TRANSFORM(img).unsqueeze(0)
@@ -93,11 +106,12 @@ def run_inference(
         reasons.append(f"out-of-distribution energy ({ood_energy:.2f})")
 
     gradcam_b64 = generate_gradcam_base64(model, tensor, img, target_class=pred_idx)
+    gc.collect()
 
     return {
         "valid": True,
         "model_available": True,
-        "model_name": ckpt.get("master_model_name", model_name),
+        "model_name": cached_name or model_name,
         "known_classes_count": len(classes),
         "predicted_class": "Unknown / Out-of-Distribution" if is_unknown else classes[pred_idx],
         "top_candidate": classes[pred_idx],
