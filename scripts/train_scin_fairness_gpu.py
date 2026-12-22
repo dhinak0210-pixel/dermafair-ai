@@ -68,12 +68,12 @@ def _parse_top_label(raw: str) -> str | None:
 
 
 def _map_fst(raw: str) -> str:
-    s = str(raw).upper()
-    if "I" in s and "III" not in s and "IV" not in s and "V" not in s:
+    s = str(raw).upper().strip()
+    if any(k in s for k in ["FST1", "FST2", "I_II", "FST I", "FST II"]) and "III" not in s:
         return "FST_I_II"
-    if "III" in s or "IV" in s:
+    if any(k in s for k in ["FST3", "FST4", "III_IV", "FST III", "FST IV"]):
         return "FST_III_IV"
-    if "V" in s:
+    if any(k in s for k in ["FST5", "FST6", "V_VI", "FST V", "FST VI"]):
         return "FST_V_VI"
     return "UNANNOTATED"
 
@@ -127,7 +127,9 @@ def prepare_scin(data_dir: Path, top_k_classes: int = 5, max_per_class: int = 80
     df["label"] = df[label_col].apply(_parse_top_label)
     df = df.dropna(subset=["label", img_col]).copy()
     df = df[~df["label"].isin(["[]", "{}", "None", ""])].copy()
-    df["skin_tone"] = df.get("fitzpatrick_skin_type", pd.Series(["UNANNOTATED"] * len(df))).apply(_map_fst)
+    fst_raw = df.get("dermatologist_fitzpatrick_skin_type_label_1").fillna(df.get("fitzpatrick_skin_type", "UNANNOTATED"))
+    df["skin_tone"] = fst_raw.apply(_map_fst)
+    df = df[df["skin_tone"] != "UNANNOTATED"].copy()
 
     top_classes = df["label"].value_counts().head(top_k_classes).index.tolist()
     df = df[df["label"].isin(top_classes)].copy()
