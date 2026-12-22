@@ -4,23 +4,27 @@
     "Malignant"
   ],
   "master_model": {
-    "master_model_name": "dermafair_master_real_isic_v1",
-    "selected_architecture": "dermafair_master_real_isic_v1",
-    "backbone_architecture": "densenet121",
+    "master_model_name": "dermafair_master_isic_v1",
+    "selected_architecture": "densenet121",
+    "stage": "pretrained_finetuned_isic_public",
     "dataset": "isic_public_v2 (real CC-0/CC-BY-NC)",
     "is_synthetic": false,
     "img_size": 224,
+    "classes": [
+      "Benign",
+      "Malignant"
+    ],
     "test_samples": 15,
     "test_accuracy": 0.8667,
     "test_balanced_accuracy": 0.85,
     "test_macro_f1": 0.85,
     "test_roc_auc": 0.92,
     "test_ece": 0.101,
-    "model_size_mb": 27.12
+    "model_size_mb": 27.11
   },
   "models": [
     {
-      "architecture": "dermafair_master_real_isic_v1",
+      "architecture": "dermafair_master_isic_v1",
       "dataset": "isic_public_v2 (real CC-0/CC-BY-NC)",
       "is_synthetic": false,
       "train_seconds": 56.14,
@@ -77,7 +81,8 @@
         "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
       },
       "checkpoint_path": "ml/artifacts/isic_public/densenet121.pt",
-      "backbone_architecture": "densenet121"
+      "backbone_architecture": "densenet121",
+      "model_size_mb": 27.11
     }
   ]
 }

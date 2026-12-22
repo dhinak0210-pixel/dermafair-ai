@@ -126,6 +126,7 @@ def prepare_scin(data_dir: Path, top_k_classes: int = 5, max_per_class: int = 80
 
     df["label"] = df[label_col].apply(_parse_top_label)
     df = df.dropna(subset=["label", img_col]).copy()
+    df = df[~df["label"].isin(["[]", "{}", "None", ""])].copy()
     df["skin_tone"] = df.get("fitzpatrick_skin_type", pd.Series(["UNANNOTATED"] * len(df))).apply(_map_fst)
 
     top_classes = df["label"].value_counts().head(top_k_classes).index.tolist()
@@ -163,7 +164,9 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=6)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--img-size", type=int, default=224)
+    parser.add_argument("--arches", type=str, default=",".join(TEN_MODEL_ARCHITECTURES))
     args = parser.parse_args()
+    arches = [a.strip() for a in args.arches.split(",") if a.strip()]
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     df, classes = prepare_scin(Path("datasets/raw/scin"), top_k_classes=args.top_k, max_per_class=args.max_per_class)
@@ -198,7 +201,7 @@ def main() -> None:
     best_model_info = None
     best_val_f1 = -1.0
 
-    for arch in TEN_MODEL_ARCHITECTURES:
+    for arch in arches:
         torch.manual_seed(42)
         use_pretrained = arch != "ghostnet_lite"
         model = build_model(arch, num_classes=len(classes), pretrained=use_pretrained).to(device)
@@ -218,12 +221,12 @@ def main() -> None:
             sched.step()
         train_sec = round(time.perf_counter() - t0, 2)
 
-        def eval_split(loader, m=model):
-            m.eval()
+        def eval_split(loader, net=model):
+            net.eval()
             ps, ys, ts, es = [], [], [], []
             with torch.no_grad():
                 for imgs, labels, tn in loader:
-                    logits = m(imgs.to(device))
+                    logits = net(imgs.to(device))
                     ps.append(torch.softmax(logits, dim=1).cpu().numpy())
                     ys.extend(labels.tolist())
                     ts.extend(list(tn))

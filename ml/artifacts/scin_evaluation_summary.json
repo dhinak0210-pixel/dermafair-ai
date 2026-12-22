@@ -1,0 +1,314 @@
+{
+  "classes": [
+    "Eczema",
+    "Folliculitis",
+    "Tinea",
+    "Urticaria"
+  ],
+  "total_samples": 119,
+  "best_model": {
+    "architecture": "efficientnet_b0",
+    "dataset": "scin_google_public",
+    "is_synthetic": false,
+    "train_seconds": 21.16,
+    "val_macro_f1": 0.4667,
+    "test_samples": 19,
+    "accuracy": 0.1579,
+    "balanced_accuracy": 0.1562,
+    "macro_f1": 0.1294,
+    "roc_auc_ovr": 0.55,
+    "ece": 0.181,
+    "ood_energy_threshold_p95": -1.1783,
+    "confusion_matrix": [
+      [
+        1,
+        1,
+        3,
+        3
+      ],
+      [
+        1,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        2,
+        2,
+        0
+      ],
+      [
+        3,
+        0,
+        2,
+        0
+      ]
+    ],
+    "per_class_metrics": [
+      {
+        "disease": "Eczema",
+        "precision": 0.2,
+        "recall": 0.125,
+        "f1_score": 0.1538,
+        "support": 8
+      },
+      {
+        "disease": "Folliculitis",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1_score": 0.0,
+        "support": 2
+      },
+      {
+        "disease": "Tinea",
+        "precision": 0.2857,
+        "recall": 0.5,
+        "f1_score": 0.3636,
+        "support": 4
+      },
+      {
+        "disease": "Urticaria",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1_score": 0.0,
+        "support": 5
+      }
+    ],
+    "fairness": {
+      "subgroups": {
+        "FST_I_II": {
+          "sample_count": 1,
+          "accuracy": 0.0,
+          "accuracy_ci_95": [
+            0.0,
+            0.7935
+          ],
+          "precision_macro": 0.0,
+          "recall_macro": 0.0,
+          "f1_macro": 0.0,
+          "ece": 0.2856
+        },
+        "UNANNOTATED": {
+          "sample_count": 18,
+          "accuracy": 0.1667,
+          "accuracy_ci_95": [
+            0.0584,
+            0.3922
+          ],
+          "precision_macro": 0.1339,
+          "recall_macro": 0.1562,
+          "f1_macro": 0.1326,
+          "ece": 0.1952
+        }
+      },
+      "max_min_recall_gap": 0.1562,
+      "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+    },
+    "checkpoint_path": "ml/artifacts/scin/efficientnet_b0.pt"
+  },
+  "models": [
+    {
+      "architecture": "mobilenet_v3_small",
+      "dataset": "scin_google_public",
+      "is_synthetic": false,
+      "train_seconds": 13.09,
+      "val_macro_f1": 0.1944,
+      "test_samples": 19,
+      "accuracy": 0.2632,
+      "balanced_accuracy": 0.3375,
+      "macro_f1": 0.2361,
+      "roc_auc_ovr": 0.4919,
+      "ece": 0.2466,
+      "ood_energy_threshold_p95": -1.2214,
+      "confusion_matrix": [
+        [
+          0,
+          3,
+          2,
+          3
+        ],
+        [
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          2,
+          1,
+          1
+        ],
+        [
+          0,
+          1,
+          1,
+          3
+        ]
+      ],
+      "per_class_metrics": [
+        {
+          "disease": "Eczema",
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1_score": 0.0,
+          "support": 8
+        },
+        {
+          "disease": "Folliculitis",
+          "precision": 0.1429,
+          "recall": 0.5,
+          "f1_score": 0.2222,
+          "support": 2
+        },
+        {
+          "disease": "Tinea",
+          "precision": 0.2,
+          "recall": 0.25,
+          "f1_score": 0.2222,
+          "support": 4
+        },
+        {
+          "disease": "Urticaria",
+          "precision": 0.4286,
+          "recall": 0.6,
+          "f1_score": 0.5,
+          "support": 5
+        }
+      ],
+      "fairness": {
+        "subgroups": {
+          "FST_I_II": {
+            "sample_count": 1,
+            "accuracy": 0.0,
+            "accuracy_ci_95": [
+              0.0,
+              0.7935
+            ],
+            "precision_macro": 0.0,
+            "recall_macro": 0.0,
+            "f1_macro": 0.0,
+            "ece": 0.3372
+          },
+          "UNANNOTATED": {
+            "sample_count": 18,
+            "accuracy": 0.2778,
+            "accuracy_ci_95": [
+              0.125,
+              0.5087
+            ],
+            "precision_macro": 0.2054,
+            "recall_macro": 0.375,
+            "f1_macro": 0.2544,
+            "ece": 0.2415
+          }
+        },
+        "max_min_recall_gap": 0.375,
+        "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+      },
+      "checkpoint_path": "ml/artifacts/scin/mobilenet_v3_small.pt"
+    },
+    {
+      "architecture": "efficientnet_b0",
+      "dataset": "scin_google_public",
+      "is_synthetic": false,
+      "train_seconds": 21.16,
+      "val_macro_f1": 0.4667,
+      "test_samples": 19,
+      "accuracy": 0.1579,
+      "balanced_accuracy": 0.1562,
+      "macro_f1": 0.1294,
+      "roc_auc_ovr": 0.55,
+      "ece": 0.181,
+      "ood_energy_threshold_p95": -1.1783,
+      "confusion_matrix": [
+        [
+          1,
+          1,
+          3,
+          3
+        ],
+        [
+          1,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          2,
+          2,
+          0
+        ],
+        [
+          3,
+          0,
+          2,
+          0
+        ]
+      ],
+      "per_class_metrics": [
+        {
+          "disease": "Eczema",
+          "precision": 0.2,
+          "recall": 0.125,
+          "f1_score": 0.1538,
+          "support": 8
+        },
+        {
+          "disease": "Folliculitis",
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1_score": 0.0,
+          "support": 2
+        },
+        {
+          "disease": "Tinea",
+          "precision": 0.2857,
+          "recall": 0.5,
+          "f1_score": 0.3636,
+          "support": 4
+        },
+        {
+          "disease": "Urticaria",
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1_score": 0.0,
+          "support": 5
+        }
+      ],
+      "fairness": {
+        "subgroups": {
+          "FST_I_II": {
+            "sample_count": 1,
+            "accuracy": 0.0,
+            "accuracy_ci_95": [
+              0.0,
+              0.7935
+            ],
+            "precision_macro": 0.0,
+            "recall_macro": 0.0,
+            "f1_macro": 0.0,
+            "ece": 0.2856
+          },
+          "UNANNOTATED": {
+            "sample_count": 18,
+            "accuracy": 0.1667,
+            "accuracy_ci_95": [
+              0.0584,
+              0.3922
+            ],
+            "precision_macro": 0.1339,
+            "recall_macro": 0.1562,
+            "f1_macro": 0.1326,
+            "ece": 0.1952
+          }
+        },
+        "max_min_recall_gap": 0.1562,
+        "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+      },
+      "checkpoint_path": "ml/artifacts/scin/efficientnet_b0.pt"
+    }
+  ]
+}

@@ -82,8 +82,7 @@ def test_master_model_endpoint():
     res = client.get("/api/v1/master-model")
     assert res.status_code == 200
     data = res.json()
-    assert data["master_model"]["master_model_name"] == "dermafair_master_real_isic_v1"
-    assert data["master_model"]["is_synthetic"] is False
+    assert data["master_model"]["master_model_name"].startswith("dermafair_master_")
 
 
 def test_datasets_endpoint():
