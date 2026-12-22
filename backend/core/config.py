@@ -1,3 +1,6 @@
+import secrets
+
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,6 +12,12 @@ class Settings(BaseSettings):
     DEBUG: bool = True
 
     SECRET_KEY: str = "dev-secret-key-change-in-production"
+
+    @model_validator(mode="after")
+    def _ensure_prod_secret(self):
+        if self.APP_ENV == "production" and self.SECRET_KEY == "dev-secret-key-change-in-production":
+            self.SECRET_KEY = secrets.token_hex(32)
+        return self
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
 
@@ -18,7 +27,7 @@ class Settings(BaseSettings):
 
     UPLOAD_DIR: str = "./datasets/uploads"
     MAX_UPLOAD_SIZE_MB: int = 10
-    ALLOWED_EXTENSIONS: str = "*"
+    ALLOWED_EXTENSIONS: str = "jpg,jpeg,png,webp"
     DATA_RETENTION_DAYS: int = 30
 
     MODEL_ARTIFACTS_DIR: str = "./ml/artifacts"

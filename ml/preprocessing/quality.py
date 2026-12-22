@@ -30,6 +30,8 @@ def validate_and_inspect_image(file_bytes: bytes, max_size_mb: int = 10) -> dict
     contrast = float(np.std(gray))
 
     warnings = []
+    if contrast < 5.0:
+        warnings.append("Image has near-zero texture/contrast (flat or solid color).")
     if blur_score < 25.0:
         warnings.append("Image appears blurry (low Laplacian variance).")
     if brightness < 35.0:

@@ -15,7 +15,13 @@ from torchvision import transforms
 
 from ml.data.demo_dataset import CLASSES
 from ml.models.architectures import TEN_MODEL_ARCHITECTURES, build_model
-from scripts.train_all_models import SkinDataset, evaluate_probs, measure_latency_ms, predict_loader, set_seed
+from scripts.train_all_models import (
+    SkinDataset,
+    evaluate_probs,
+    measure_latency_ms,
+    predict_loader,
+    set_seed,
+)
 
 
 def main() -> None:

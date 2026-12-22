@@ -19,6 +19,7 @@ mlruns/
 .env.local
 
 # Large datasets & non-essential checkpoints
+*.pth
 datasets/raw/
 datasets/processed/
 datasets/uploads/

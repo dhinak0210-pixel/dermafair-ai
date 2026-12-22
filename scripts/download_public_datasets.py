@@ -6,7 +6,6 @@ prints the official URL and verification checklist.
 """
 
 import argparse
-import csv
 import json
 import urllib.error
 import urllib.request

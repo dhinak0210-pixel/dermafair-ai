@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt
-      - run: ruff check backend ml tests
+      - run: ruff check backend ml scripts
       - run: pytest backend/tests -v
 
   frontend:
