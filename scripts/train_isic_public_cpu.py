@@ -167,18 +167,22 @@ def main() -> None:
     mlflow.set_tracking_uri("sqlite:///mlflow.db")
     mlflow.set_experiment("dermafair-isic-public-cpu")
 
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Training ISIC public models on {device}")
+
     results = []
     for arch in ["mobilenet_v3_small", "resnet18", "densenet121"]:
         torch.manual_seed(42)
-        model = build_model(arch, num_classes=len(ISIC_CLASSES), pretrained=args.pretrained)
+        model = build_model(arch, num_classes=len(ISIC_CLASSES), pretrained=args.pretrained).to(device)
         opt = torch.optim.AdamW(model.parameters(), lr=2e-4 if args.pretrained else 5e-4, weight_decay=1e-4)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, args.epochs))
-        crit = nn.CrossEntropyLoss(weight=weights)
+        crit = nn.CrossEntropyLoss(weight=weights.to(device))
 
         t0 = time.perf_counter()
         for _ in range(args.epochs):
             model.train()
             for imgs, labels, _ in tr_loader:
+                imgs, labels = imgs.to(device), labels.to(device)
                 opt.zero_grad()
                 loss = crit(model(imgs), labels)
                 loss.backward()
@@ -190,7 +194,7 @@ def main() -> None:
         probs_list, y_true, tones = [], [], []
         with torch.no_grad():
             for imgs, labels, tn in te_loader:
-                probs_list.append(torch.softmax(model(imgs), dim=1).numpy())
+                probs_list.append(torch.softmax(model(imgs.to(device)), dim=1).cpu().numpy())
                 y_true.extend(labels.tolist())
                 tones.extend(list(tn))
 
