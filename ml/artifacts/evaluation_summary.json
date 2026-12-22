@@ -1,193 +1,83 @@
 {
   "classes": [
-    "melanocytic_nevus",
-    "benign_keratosis",
-    "melanoma_like"
+    "Benign",
+    "Malignant"
   ],
   "master_model": {
-    "master_model_name": "dermafair_master_v1",
-    "selected_architecture": "dermafair_master_v1",
-    "backbone_architecture": "resnet18",
-    "stage": "unified_10_model_distilled",
-    "combined_teachers": [
-      "mobilenet_v3_small",
-      "mobilenet_v3_large",
-      "efficientnet_b0",
-      "efficientnet_b1",
-      "resnet18",
-      "resnet34",
-      "shufflenet_v2_x1_0",
-      "squeezenet1_1",
-      "densenet121",
-      "ghostnet_lite"
-    ],
-    "dataset": "demo_synthetic_v1",
-    "is_synthetic": true,
-    "img_size": 128,
-    "train_seconds": 49.03,
-    "test_samples": 30,
-    "model_size_mb": 42.72,
-    "inference_latency_ms": 12.31,
-    "test_accuracy": 1.0,
-    "test_balanced_accuracy": 1.0,
-    "test_macro_f1": 1.0,
-    "test_ece": 0.1682
+    "master_model_name": "dermafair_master_real_isic_v1",
+    "selected_architecture": "dermafair_master_real_isic_v1",
+    "backbone_architecture": "densenet121",
+    "dataset": "isic_public_v2 (real CC-0/CC-BY-NC)",
+    "is_synthetic": false,
+    "img_size": 224,
+    "test_samples": 15,
+    "test_accuracy": 0.8667,
+    "test_balanced_accuracy": 0.85,
+    "test_macro_f1": 0.85,
+    "test_roc_auc": 0.92,
+    "test_ece": 0.101,
+    "model_size_mb": 27.12
   },
   "models": [
     {
-      "architecture": "dermafair_master_v1",
-      "backbone_architecture": "resnet18",
-      "combined_from": [
-        "mobilenet_v3_small",
-        "mobilenet_v3_large",
-        "efficientnet_b0",
-        "efficientnet_b1",
-        "resnet18",
-        "resnet34",
-        "shufflenet_v2_x1_0",
-        "squeezenet1_1",
-        "densenet121",
-        "ghostnet_lite"
-      ],
-      "dataset": "demo_synthetic_v1",
-      "is_synthetic": true,
-      "test_samples": 30,
-      "model_size_mb": 42.72,
-      "inference_latency_ms": 12.31,
-      "history": [
-        {
-          "epoch": 1,
-          "train_loss": 0.5843,
-          "val_accuracy": 0.8462
-        },
-        {
-          "epoch": 2,
-          "train_loss": 0.2038,
-          "val_accuracy": 0.3077
-        },
-        {
-          "epoch": 3,
-          "train_loss": 0.2176,
-          "val_accuracy": 0.6154
-        },
-        {
-          "epoch": 4,
-          "train_loss": 0.1524,
-          "val_accuracy": 1.0
-        }
-      ],
-      "checkpoint_path": "models/master_model/model_weights.pt",
-      "accuracy": 1.0,
-      "balanced_accuracy": 1.0,
-      "macro_f1": 1.0,
-      "weighted_f1": 1.0,
-      "roc_auc_ovr": 1.0,
-      "ece": 0.1682,
+      "architecture": "dermafair_master_real_isic_v1",
+      "dataset": "isic_public_v2 (real CC-0/CC-BY-NC)",
+      "is_synthetic": false,
+      "train_seconds": 56.14,
+      "test_samples": 15,
+      "accuracy": 0.8667,
+      "balanced_accuracy": 0.85,
+      "macro_f1": 0.85,
+      "roc_auc": 0.92,
+      "ece": 0.101,
       "confusion_matrix": [
         [
-          8,
-          0,
-          0
+          4,
+          1
         ],
         [
-          0,
-          10,
-          0
-        ],
-        [
-          0,
-          0,
-          12
+          1,
+          9
         ]
       ],
       "per_class_metrics": [
         {
-          "disease": "melanocytic_nevus",
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1_score": 1.0,
-          "support": 8,
-          "predicted_count": 8
+          "disease": "Benign",
+          "precision": 0.8,
+          "recall": 0.8,
+          "f1_score": 0.8,
+          "support": 5,
+          "predicted_count": 5
         },
         {
-          "disease": "benign_keratosis",
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1_score": 1.0,
+          "disease": "Malignant",
+          "precision": 0.9,
+          "recall": 0.9,
+          "f1_score": 0.9,
           "support": 10,
           "predicted_count": 10
-        },
-        {
-          "disease": "melanoma_like",
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1_score": 1.0,
-          "support": 12,
-          "predicted_count": 12
         }
       ],
-      "disease_fairness": {
-        "melanocytic_nevus": {
-          "FST_I_II": {
-            "sample_count": 8,
-            "recall": 1.0
-          }
-        },
-        "benign_keratosis": {
-          "FST_III_IV": {
-            "sample_count": 10,
-            "recall": 1.0
-          }
-        },
-        "melanoma_like": {
-          "FST_V_VI": {
-            "sample_count": 12,
-            "recall": 1.0
-          }
-        }
-      },
       "fairness": {
         "subgroups": {
-          "FST_III_IV": {
-            "sample_count": 10,
-            "accuracy": 1.0,
+          "UNANNOTATED": {
+            "sample_count": 15,
+            "accuracy": 0.8667,
             "accuracy_ci_95": [
-              0.7225,
-              1.0
+              0.6212,
+              0.9626
             ],
-            "precision_macro": 1.0,
-            "recall_macro": 1.0,
-            "f1_macro": 1.0,
-            "ece": 0.1165
-          },
-          "FST_I_II": {
-            "sample_count": 8,
-            "accuracy": 1.0,
-            "accuracy_ci_95": [
-              0.6756,
-              1.0
-            ],
-            "precision_macro": 1.0,
-            "recall_macro": 1.0,
-            "f1_macro": 1.0,
-            "ece": 0.3745
-          },
-          "FST_V_VI": {
-            "sample_count": 12,
-            "accuracy": 1.0,
-            "accuracy_ci_95": [
-              0.7575,
-              1.0
-            ],
-            "precision_macro": 1.0,
-            "recall_macro": 1.0,
-            "f1_macro": 1.0,
-            "ece": 0.0736
+            "precision_macro": 0.85,
+            "recall_macro": 0.85,
+            "f1_macro": 0.85,
+            "ece": 0.101
           }
         },
         "max_min_recall_gap": 0.0,
         "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
-      }
+      },
+      "checkpoint_path": "ml/artifacts/isic_public/densenet121.pt",
+      "backbone_architecture": "densenet121"
     }
   ]
 }

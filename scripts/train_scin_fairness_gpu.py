@@ -62,8 +62,8 @@ def _parse_top_label(raw: str) -> str | None:
             return max(parsed.items(), key=lambda kv: kv[1])[0]
         if isinstance(parsed, list) and parsed:
             return str(parsed[0])
-    except Exception:
-        pass
+    except (SyntaxError, ValueError):
+        return raw.strip()
     return raw.strip()
 
 
@@ -218,12 +218,12 @@ def main() -> None:
             sched.step()
         train_sec = round(time.perf_counter() - t0, 2)
 
-        def eval_split(loader):
-            model.eval()
+        def eval_split(loader, m=model):
+            m.eval()
             ps, ys, ts, es = [], [], [], []
             with torch.no_grad():
                 for imgs, labels, tn in loader:
-                    logits = model(imgs.to(device))
+                    logits = m(imgs.to(device))
                     ps.append(torch.softmax(logits, dim=1).cpu().numpy())
                     ys.extend(labels.tolist())
                     ts.extend(list(tn))

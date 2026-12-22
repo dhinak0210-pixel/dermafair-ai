@@ -1,5 +1,4 @@
 {
-  "0": "melanocytic_nevus",
-  "1": "benign_keratosis",
-  "2": "melanoma_like"
+  "0": "Benign",
+  "1": "Malignant"
 }
