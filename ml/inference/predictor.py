@@ -1,5 +1,6 @@
 import gc
 import math
+import os
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,8 @@ from torchvision import transforms
 from ml.explainability.gradcam import generate_gradcam_base64
 from ml.models.architectures import build_model
 from ml.preprocessing.quality import validate_and_inspect_image
+
+torch.set_num_threads(1)
 
 DISCLAIMER = (
     "DermaFair AI is an academic research and educational platform. Its predictions are experimental, "
@@ -105,7 +108,10 @@ def run_inference(
     if high_energy:
         reasons.append(f"out-of-distribution energy ({ood_energy:.2f})")
 
-    gradcam_b64 = generate_gradcam_base64(model, tensor, img, target_class=pred_idx)
+    if os.getenv("DISABLE_GRADCAM", "").lower() in {"1", "true", "yes"}:
+        gradcam_b64 = None
+    else:
+        gradcam_b64 = generate_gradcam_base64(model, tensor, img, target_class=pred_idx)
     gc.collect()
 
     return {
