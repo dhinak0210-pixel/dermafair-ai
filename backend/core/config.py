@@ -1,0 +1,36 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    APP_NAME: str = "DermaFair AI"
+    APP_ENV: str = "development"
+    DEBUG: bool = True
+
+    SECRET_KEY: str = "dev-secret-key-change-in-production"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
+
+    DATABASE_URL: str = "sqlite:///./dermafair.db"
+    MLFLOW_TRACKING_URI: str = "file:./mlruns"
+    MLFLOW_EXPERIMENT_NAME: str = "dermafair-skin-classification"
+
+    UPLOAD_DIR: str = "./datasets/uploads"
+    MAX_UPLOAD_SIZE_MB: int = 10
+    ALLOWED_EXTENSIONS: str = "*"
+    DATA_RETENTION_DAYS: int = 30
+
+    MODEL_ARTIFACTS_DIR: str = "./ml/artifacts"
+    DEFAULT_DEVICE: str = "cpu"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def allowed_extensions_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.ALLOWED_EXTENSIONS.split(",") if e.strip()}
+
+
+settings = Settings()

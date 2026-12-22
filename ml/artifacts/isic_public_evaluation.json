@@ -1,0 +1,186 @@
+{
+  "classes": [
+    "Benign",
+    "Malignant"
+  ],
+  "total_samples": 90,
+  "models": [
+    {
+      "architecture": "mobilenet_v3_small",
+      "dataset": "isic_public_v2 (real CC-0/CC-BY-NC)",
+      "is_synthetic": false,
+      "train_seconds": 5.5,
+      "test_samples": 15,
+      "accuracy": 0.4667,
+      "balanced_accuracy": 0.6,
+      "macro_f1": 0.4444,
+      "roc_auc": 0.88,
+      "ece": 0.2314,
+      "confusion_matrix": [
+        [
+          5,
+          0
+        ],
+        [
+          8,
+          2
+        ]
+      ],
+      "per_class_metrics": [
+        {
+          "disease": "Benign",
+          "precision": 0.3846,
+          "recall": 1.0,
+          "f1_score": 0.5556,
+          "support": 5,
+          "predicted_count": 13
+        },
+        {
+          "disease": "Malignant",
+          "precision": 1.0,
+          "recall": 0.2,
+          "f1_score": 0.3333,
+          "support": 10,
+          "predicted_count": 2
+        }
+      ],
+      "fairness": {
+        "subgroups": {
+          "UNANNOTATED": {
+            "sample_count": 15,
+            "accuracy": 0.4667,
+            "accuracy_ci_95": [
+              0.2481,
+              0.6988
+            ],
+            "precision_macro": 0.6923,
+            "recall_macro": 0.6,
+            "f1_macro": 0.4444,
+            "ece": 0.2314
+          }
+        },
+        "max_min_recall_gap": 0.0,
+        "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+      },
+      "checkpoint_path": "ml/artifacts/isic_public/mobilenet_v3_small.pt"
+    },
+    {
+      "architecture": "resnet18",
+      "dataset": "isic_public_v2 (real CC-0/CC-BY-NC)",
+      "is_synthetic": false,
+      "train_seconds": 19.99,
+      "test_samples": 15,
+      "accuracy": 0.7333,
+      "balanced_accuracy": 0.8,
+      "macro_f1": 0.7321,
+      "roc_auc": 0.9,
+      "ece": 0.2149,
+      "confusion_matrix": [
+        [
+          5,
+          0
+        ],
+        [
+          4,
+          6
+        ]
+      ],
+      "per_class_metrics": [
+        {
+          "disease": "Benign",
+          "precision": 0.5556,
+          "recall": 1.0,
+          "f1_score": 0.7143,
+          "support": 5,
+          "predicted_count": 9
+        },
+        {
+          "disease": "Malignant",
+          "precision": 1.0,
+          "recall": 0.6,
+          "f1_score": 0.75,
+          "support": 10,
+          "predicted_count": 6
+        }
+      ],
+      "fairness": {
+        "subgroups": {
+          "UNANNOTATED": {
+            "sample_count": 15,
+            "accuracy": 0.7333,
+            "accuracy_ci_95": [
+              0.4805,
+              0.891
+            ],
+            "precision_macro": 0.7778,
+            "recall_macro": 0.8,
+            "f1_macro": 0.7321,
+            "ece": 0.2149
+          }
+        },
+        "max_min_recall_gap": 0.0,
+        "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+      },
+      "checkpoint_path": "ml/artifacts/isic_public/resnet18.pt"
+    },
+    {
+      "architecture": "densenet121",
+      "dataset": "isic_public_v2 (real CC-0/CC-BY-NC)",
+      "is_synthetic": false,
+      "train_seconds": 56.14,
+      "test_samples": 15,
+      "accuracy": 0.8667,
+      "balanced_accuracy": 0.85,
+      "macro_f1": 0.85,
+      "roc_auc": 0.92,
+      "ece": 0.101,
+      "confusion_matrix": [
+        [
+          4,
+          1
+        ],
+        [
+          1,
+          9
+        ]
+      ],
+      "per_class_metrics": [
+        {
+          "disease": "Benign",
+          "precision": 0.8,
+          "recall": 0.8,
+          "f1_score": 0.8,
+          "support": 5,
+          "predicted_count": 5
+        },
+        {
+          "disease": "Malignant",
+          "precision": 0.9,
+          "recall": 0.9,
+          "f1_score": 0.9,
+          "support": 10,
+          "predicted_count": 10
+        }
+      ],
+      "fairness": {
+        "subgroups": {
+          "UNANNOTATED": {
+            "sample_count": 15,
+            "accuracy": 0.8667,
+            "accuracy_ci_95": [
+              0.6212,
+              0.9626
+            ],
+            "precision_macro": 0.85,
+            "recall_macro": 0.85,
+            "f1_macro": 0.85,
+            "ece": 0.101
+          }
+        },
+        "max_min_recall_gap": 0.0,
+        "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+      },
+      "checkpoint_path": "ml/artifacts/isic_public/densenet121.pt"
+    }
+  ]
+}

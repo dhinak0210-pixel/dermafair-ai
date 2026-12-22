@@ -1,0 +1,29 @@
+{
+  "master_model_name": "dermafair_master_v1",
+  "selected_architecture": "dermafair_master_v1",
+  "backbone_architecture": "resnet18",
+  "stage": "unified_10_model_distilled",
+  "combined_teachers": [
+    "mobilenet_v3_small",
+    "mobilenet_v3_large",
+    "efficientnet_b0",
+    "efficientnet_b1",
+    "resnet18",
+    "resnet34",
+    "shufflenet_v2_x1_0",
+    "squeezenet1_1",
+    "densenet121",
+    "ghostnet_lite"
+  ],
+  "dataset": "demo_synthetic_v1",
+  "is_synthetic": true,
+  "img_size": 128,
+  "train_seconds": 49.03,
+  "test_samples": 30,
+  "model_size_mb": 42.72,
+  "inference_latency_ms": 12.31,
+  "test_accuracy": 1.0,
+  "test_balanced_accuracy": 1.0,
+  "test_macro_f1": 1.0,
+  "test_ece": 0.1682
+}

@@ -1,0 +1,43 @@
+{
+  "isic_archive": {
+    "url": "https://api.isic-archive.com/api/v2/images/?limit=10",
+    "reachable": true,
+    "status": 200,
+    "content_type": "application/json",
+    "download": {
+      "saved_to": "datasets/raw/isic_archive/sample_metadata.json",
+      "count": 10
+    }
+  },
+  "ham10000": {
+    "url": "https://api.isic-archive.com/api/v2/collections/212/",
+    "reachable": true,
+    "status": 200,
+    "content_type": "application/json"
+  },
+  "bcn20000": {
+    "url": "https://api.isic-archive.com/api/v2/collections/249/",
+    "reachable": true,
+    "status": 200,
+    "content_type": "application/json"
+  },
+  "fitzpatrick17k": {
+    "url": "https://raw.githubusercontent.com/mattgroh/fitzpatrick17k/main/fitzpatrick17k.csv",
+    "reachable": true,
+    "status": 200,
+    "content_type": "text/plain; charset=utf-8"
+  },
+  "pad_ufes_20": {
+    "url": "https://data.mendeley.com/datasets/zr7vgbcyr2/1",
+    "reachable": true,
+    "status": 200,
+    "content_type": "text/html; charset=utf-8"
+  },
+  "full_download_notes": {
+    "ham10000": "Download full archive via ISIC Archive collection 212 or Harvard Dataverse (CC-BY-NC-4.0).",
+    "isic_archive": "Use ISIC CLI (`isic image download`) with license filtering (CC-0 / CC-BY-NC).",
+    "fitzpatrick17k": "Clone https://github.com/mattgroh/fitzpatrick17k and follow README atlas terms.",
+    "pad_ufes_20": "Download from Mendeley Data (CC-BY-4.0): https://data.mendeley.com/datasets/zr7vgbcyr2/1",
+    "bcn20000": "Download full archive via ISIC Archive collection 249 (CC-BY-NC-4.0)."
+  }
+}

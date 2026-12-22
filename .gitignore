@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Local databases, MLflow & bundles
+*.db
+mlruns/
+*.zip
+
+# Environment & secrets
+.env
+.env.local
+
+# Large datasets & non-essential checkpoints
+datasets/raw/
+datasets/processed/
+datasets/uploads/
+ml/artifacts/isic_public/
+models/master_model/model_weights_int8.pt
+models/master_model/model_weights.onnx
+models/master_model/model_weights.onnx.data

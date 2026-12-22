@@ -1,0 +1,142 @@
+import json
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from sqlalchemy.orm import Session
+
+from backend.core.config import settings
+from backend.database.models import PredictionLog, ResearchReference
+from backend.database.session import get_db
+from ml.inference.predictor import DISCLAIMER, run_inference
+
+router = APIRouter(prefix="/api/v1", tags=["dermafair"])
+
+
+def _load_eval_summary() -> dict:
+    summary_path = Path(settings.MODEL_ARTIFACTS_DIR) / "evaluation_summary.json"
+    if not summary_path.exists():
+        return {"models": [], "classes": []}
+    return json.loads(summary_path.read_text())
+
+
+@router.get("/overview")
+def get_overview():
+    summary = _load_eval_summary()
+    return {
+        "platform": settings.APP_NAME,
+        "disclaimer": DISCLAIMER,
+        "models_trained": len(summary.get("models", [])),
+        "models": summary.get("models", []),
+        "classes": summary.get("classes", []),
+    }
+
+
+@router.post("/predict")
+async def predict_skin_lesion(
+    file: UploadFile = File(...),
+    model_name: str = Form("dermafair_master_v1"),
+    db: Session = Depends(get_db),
+):
+    ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
+    allowed = settings.allowed_extensions_set
+    if "*" not in allowed and ext not in allowed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file extension '.{ext}'. Allowed: {', '.join(sorted(allowed))}.",
+        )
+
+    file_bytes = await file.read()
+    result = run_inference(
+        file_bytes=file_bytes,
+        model_name=model_name,
+        artifacts_dir=settings.MODEL_ARTIFACTS_DIR,
+        max_size_mb=settings.MAX_UPLOAD_SIZE_MB,
+    )
+    if not result["valid"]:
+        raise HTTPException(status_code=400, detail=result["error"])
+
+    if result.get("model_available"):
+        log = PredictionLog(
+            model_version=result.get("model_name", model_name),
+            predicted_class=result["predicted_class"],
+            confidence=result["confidence"],
+            uncertainty_entropy=result["uncertainty_entropy"],
+            abstained=result["abstained"],
+            ood_score=result.get("ood_score", 0.0),
+            image_quality_ok=result["quality"]["quality_ok"],
+        )
+        db.add(log)
+        db.commit()
+
+    return result
+
+
+@router.get("/fairness")
+def get_fairness_report():
+    summary = _load_eval_summary()
+    return {
+        "disclaimer": DISCLAIMER,
+        "models": [
+            {
+                "architecture": m["architecture"],
+                "dataset": m["dataset"],
+                "is_synthetic": m["is_synthetic"],
+                "fairness": m["fairness"],
+            }
+            for m in summary.get("models", [])
+        ],
+    }
+
+
+@router.get("/master-model")
+def get_master_model():
+    summary = _load_eval_summary()
+    return {
+        "disclaimer": DISCLAIMER,
+        "master_model": summary.get("master_model"),
+        "ensemble": summary.get("ensemble"),
+        "distilled": summary.get("distilled"),
+        "baselines_count": len(summary.get("baselines", [])),
+        "finetuned_count": len(summary.get("finetuned", [])),
+    }
+
+
+@router.get("/datasets")
+def get_datasets_info():
+    import csv
+
+    registry_path = Path("data/dataset_registry.csv")
+    datasets = []
+    if registry_path.exists():
+        with registry_path.open(encoding="utf-8") as f:
+            datasets = list(csv.DictReader(f))
+    stats_path = Path("data/dataset_statistics.json")
+    stats = json.loads(stats_path.read_text(encoding="utf-8")) if stats_path.exists() else {}
+    return {"datasets": datasets, "active_statistics": stats}
+
+
+@router.get("/isic-public")
+def get_isic_public_evaluation():
+    p = Path(settings.MODEL_ARTIFACTS_DIR) / "isic_public_evaluation.json"
+    if not p.exists():
+        return {"available": False, "models": []}
+    return {"available": True, **json.loads(p.read_text(encoding="utf-8"))}
+
+
+@router.get("/research")
+def list_research_references(db: Session = Depends(get_db)):
+    refs = db.query(ResearchReference).all()
+    return {
+        "references": [
+            {
+                "id": r.id,
+                "title": r.title,
+                "authors": r.authors,
+                "year": r.year,
+                "doi": r.doi,
+                "url": r.url,
+                "notes": r.notes,
+            }
+            for r in refs
+        ]
+    }

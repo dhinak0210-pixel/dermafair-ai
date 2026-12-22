@@ -1,0 +1,20 @@
+dataset_id,original_label,common_class,mapping_justification,include_in_common_benchmark
+ham10000,nv,melanocytic_nevus,Direct dermoscopic nevus class,Yes
+ham10000,bkl,benign_keratosis,Benign keratosis-like lesions,Yes
+ham10000,mel,melanoma_like,Malignant melanoma,Yes
+ham10000,bcc,other_or_excluded,Not in 3-class demo target,No
+ham10000,akiec,other_or_excluded,Not in 3-class demo target,No
+ham10000,vasc,other_or_excluded,Not in 3-class demo target,No
+ham10000,df,other_or_excluded,Not in 3-class demo target,No
+pad_ufes_20,NEV,melanocytic_nevus,Nevus clinical label,Yes
+pad_ufes_20,SEK,benign_keratosis,Seborrheic keratosis (benign keratosis group),Yes
+pad_ufes_20,MEL,melanoma_like,Melanoma clinical label,Yes
+pad_ufes_20,BCC,other_or_excluded,Excluded from 3-class common benchmark,No
+pad_ufes_20,SCC,other_or_excluded,Excluded from 3-class common benchmark,No
+pad_ufes_20,ACK,other_or_excluded,Excluded from 3-class common benchmark,No
+bcn20000,NV,melanocytic_nevus,Direct dermoscopic nevus class,Yes
+bcn20000,BKL,benign_keratosis,Benign keratosis-like lesions,Yes
+bcn20000,MEL,melanoma_like,Malignant melanoma,Yes
+demo_synthetic_v1,melanocytic_nevus,melanocytic_nevus,Synthetic smoke-test label,Yes
+demo_synthetic_v1,benign_keratosis,benign_keratosis,Synthetic smoke-test label,Yes
+demo_synthetic_v1,melanoma_like,melanoma_like,Synthetic smoke-test label,Yes

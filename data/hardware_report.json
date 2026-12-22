@@ -1,0 +1,25 @@
+{
+  "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "cpu_count": 12,
+  "ram": {
+    "total_gb": 12.99,
+    "available_gb": 3.08
+  },
+  "disk_free_gb": 320.78,
+  "cuda_available": false,
+  "gpu_name": null,
+  "mps_available": false,
+  "recommended_device": "cpu",
+  "recommended_batch_size": 16,
+  "torch_version": "2.14.1+cpu",
+  "packages": {
+    "torchvision": true,
+    "sklearn": true,
+    "cv2": true,
+    "mlflow": true,
+    "timm": false,
+    "onnx": false,
+    "onnxruntime": false
+  }
+}

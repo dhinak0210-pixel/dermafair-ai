@@ -1,0 +1,20 @@
+{
+  "dataset": "demo_synthetic_v1",
+  "is_synthetic": true,
+  "total_samples": 180,
+  "splits": {
+    "train": 124,
+    "test": 30,
+    "val": 26
+  },
+  "classes": {
+    "melanocytic_nevus": 60,
+    "benign_keratosis": 60,
+    "melanoma_like": 60
+  },
+  "skin_tones": {
+    "FST_I_II": 60,
+    "FST_III_IV": 60,
+    "FST_V_VI": 60
+  }
+}

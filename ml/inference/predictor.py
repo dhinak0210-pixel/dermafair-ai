@@ -1,0 +1,111 @@
+import math
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+from torchvision import transforms
+
+from ml.explainability.gradcam import generate_gradcam_base64
+from ml.models.architectures import build_model
+from ml.preprocessing.quality import validate_and_inspect_image
+
+DISCLAIMER = (
+    "DermaFair AI is an academic research and educational platform. Its predictions are experimental, "
+    "may be inaccurate, and are not intended for diagnosis, treatment, or medical decision-making. "
+    "Consult a qualified healthcare professional for medical concerns."
+)
+
+_TRANSFORM = transforms.Compose(
+    [
+        transforms.Resize((128, 128)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+    ]
+)
+
+
+def run_inference(
+    file_bytes: bytes,
+    model_name: str = "dermafair_master_v1",
+    artifacts_dir: str = "ml/artifacts",
+    max_size_mb: int = 10,
+    abstention_threshold: float = 0.55,
+    entropy_threshold: float = 0.85,
+    ood_energy_threshold: float = -1.0,
+) -> dict[str, Any]:
+    quality = validate_and_inspect_image(file_bytes, max_size_mb=max_size_mb)
+    if not quality["valid"]:
+        return {"valid": False, "error": quality["error"], "disclaimer": DISCLAIMER}
+
+    master_ckpt = Path("models/master_model/model_weights.pt")
+    if master_ckpt.exists():
+        ckpt_path = master_ckpt
+    elif (Path(artifacts_dir) / f"{model_name}.pt").exists():
+        ckpt_path = Path(artifacts_dir) / f"{model_name}.pt"
+    else:
+        return {
+            "valid": True,
+            "model_available": False,
+            "message": f"Master Model '{model_name}' is not trained or loaded yet. Run training first.",
+            "quality": {k: v for k, v in quality.items() if k != "image"},
+            "disclaimer": DISCLAIMER,
+        }
+
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+    classes: list[str] = ckpt["classes"]
+    ood_energy_threshold = float(ckpt.get("ood_energy_threshold", ood_energy_threshold))
+    model = build_model(ckpt["architecture"], num_classes=len(classes), pretrained=False)
+    clean_sd = {k: v for k, v in ckpt["model_state_dict"].items() if not k.startswith("_target.")}
+    model.load_state_dict(clean_sd, strict=False)
+    model.eval()
+
+    img = quality["image"]
+    tensor = _TRANSFORM(img).unsqueeze(0)
+
+    with torch.no_grad():
+        logits = model(tensor)
+        probs = torch.softmax(logits, dim=1).squeeze(0).numpy()
+        # Energy-based OOD score: higher energy = less confident / more likely unknown disease
+        ood_energy = float(-torch.logsumexp(logits, dim=1).item())
+
+    pred_idx = int(np.argmax(probs))
+    confidence = float(probs[pred_idx])
+    entropy = float(-np.sum(probs * np.log(np.clip(probs, 1e-12, 1.0))))
+    max_entropy = math.log(len(classes))
+    norm_entropy = round(entropy / max_entropy, 4) if max_entropy > 0 else 0.0
+
+    low_conf = confidence < abstention_threshold
+    high_entropy = norm_entropy > entropy_threshold
+    high_energy = ood_energy > ood_energy_threshold
+    is_unknown = low_conf or high_entropy or high_energy
+    abstained = is_unknown
+
+    reasons = []
+    if low_conf:
+        reasons.append(f"low confidence ({confidence:.1%} < {abstention_threshold:.0%})")
+    if high_entropy:
+        reasons.append(f"high uncertainty entropy ({norm_entropy:.2f})")
+    if high_energy:
+        reasons.append(f"out-of-distribution energy ({ood_energy:.2f})")
+
+    gradcam_b64 = generate_gradcam_base64(model, tensor, img, target_class=pred_idx)
+
+    return {
+        "valid": True,
+        "model_available": True,
+        "model_name": ckpt.get("master_model_name", model_name),
+        "known_classes_count": len(classes),
+        "predicted_class": "Unknown / Out-of-Distribution" if is_unknown else classes[pred_idx],
+        "top_candidate": classes[pred_idx],
+        "is_unknown": is_unknown,
+        "ood_score": round(ood_energy, 4),
+        "confidence": round(confidence, 4),
+        "uncertainty_entropy": norm_entropy,
+        "abstained": abstained,
+        "abstention_reason": "; ".join(reasons) if reasons else None,
+        "class_probabilities": {cls: round(float(p), 4) for cls, p in zip(classes, probs)},
+        "gradcam_base64": gradcam_b64,
+        "quality": {k: v for k, v in quality.items() if k != "image"},
+        "disclaimer": DISCLAIMER,
+    }
