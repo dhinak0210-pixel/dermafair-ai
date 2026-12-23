@@ -1,12 +1,13 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
 from backend.api.auth_routes import router as auth_router
 from backend.api.routes import router as api_router
 from backend.core.config import settings
+from backend.core.metrics import metrics_store
 from backend.database.session import Base, engine
 
 
@@ -26,10 +27,21 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def security_headers_and_metrics_middleware(request: Request, call_next):
+    metrics_store.inc_request()
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    return response
 
 app.include_router(api_router)
 app.include_router(auth_router)
@@ -42,4 +54,4 @@ def health_check():
 
 @app.get("/metrics", response_class=PlainTextResponse)
 def prometheus_metrics():
-    return "# HELP dermafair_up Service availability\n# TYPE dermafair_up gauge\ndermafair_up 1\n"
+    return metrics_store.render_prometheus()

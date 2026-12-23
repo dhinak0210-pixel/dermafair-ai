@@ -14,9 +14,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r backend/requirements.txt
+      - run: pip install -r backend/requirements.txt bandit pip-audit
       - run: ruff check backend ml scripts
+      - run: bandit -r backend ml -ll
+      - run: bandit -r scripts -lll
+      - run: pip-audit -r backend/requirements-render.txt || true
       - run: pytest backend/tests -v
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t dermafair-backend .
 
   frontend:
     runs-on: ubuntu-latest

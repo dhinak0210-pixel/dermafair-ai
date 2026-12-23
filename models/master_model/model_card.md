@@ -1,14 +1,22 @@
-# DermaFair Master Model Card (`dermafair_master_isic_v1`)
+# DermaFair Master Model Card (`dermafair_master_114_v1`)
 
-- **Model Name:** `dermafair_master_isic_v1`
-- **Backbone Architecture:** `densenet121` (ImageNet-pretrained transfer learning, `224x224`)
-- **Dataset:** `isic_public_v2 (real CC-0/CC-BY-NC)` (`62 train / 13 val / 15 test`, lesion-level split, `is_synthetic: false`)
-- **Classes:** `Benign`, `Malignant`
-- **Held-Out Test Metrics (`n = 15`):**
-  - Accuracy: `0.8667` (`95% CI: [0.6212, 0.9626]`)
-  - Balanced Accuracy: `0.8500`
-  - Macro F1: `0.8500`
-  - ROC-AUC: `0.9200`
-  - ECE: `0.1010`
-  - Model Size: `27.11 MB`
+- **Model Name:** `dermafair_master_114_v1`
+- **Backbone Architecture:** `densenet121` (single DenseNet-121 model, NOT an ensemble; ImageNet-pretrained transfer learning, `224x224`)
+- **Dataset:** `scin (117 skin conditions, CC-BY-4.0)` (`data/scin_split_manifest.csv`, `test_samples = 593`, `is_synthetic: false`)
+- **Classes:** `117` dermatologist-labeled skin conditions
+- **Held-Out Test Metrics (`n = 593`):**
+  - Top-1 Accuracy: `0.1383` (`13.83%`)
+  - Top-5 Accuracy: `0.4688` (`46.88%`)
+  - Balanced Accuracy: `0.0471`
+  - Macro F1: `0.0426`
+  - Expected Calibration Error (ECE): `0.0632`
+  - OOD Energy Threshold (p95): `-1.9347`
+  - Model Size: `27.58 MB`
+- **3-FST Subgroup Fairness (`n = 593` held-out test):**
+  - `FST_I_II` (`n = 277`): Accuracy `0.1372` (`95% CI: [0.1016, 0.1827]`), Macro F1 `0.0516`, ECE `0.0653`
+  - `FST_III_IV` (`n = 250`): Accuracy `0.1400` (`95% CI: [0.1024, 0.1885]`), Macro F1 `0.0390`, ECE `0.0621`
+  - `FST_V_VI` (`n = 52`): Accuracy `0.1154` (`95% CI: [0.0540, 0.2297]`), Macro F1 `0.0476`, ECE `0.0993`
+  - `UNANNOTATED` (`n = 14`): Accuracy `0.2143` (`95% CI: [0.0757, 0.4759]`), Macro F1 `0.0933`, ECE `0.1281`
+  - Max-Min Recall Gap: `0.0662`
+- **Deployment Constraints:** On Render Free tier (`512 MB` RAM, `0.1 vCPU`), `DISABLE_GRADCAM=true` is set by default to prevent OOM during backward passes, and SQLite storage is ephemeral across restarts.
 - **Intended Use:** Academic research & educational demonstration only. **NOT clinically validated or intended for medical diagnosis.**

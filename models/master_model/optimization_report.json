@@ -1,9 +1,8 @@
 {
-  "architecture": "resnet18",
-  "fp32_size_mb": 42.72,
-  "int8_size_mb": 42.71,
-  "onnx_size_mb": 0.1,
-  "fp32_latency_ms": 11.83,
-  "int8_latency_ms": 12.0,
-  "onnx_export": "EXPORTED (models/master_model/model_weights.onnx)"
+  "architecture": "densenet121",
+  "master_model_name": "dermafair_master_114_v1",
+  "num_classes": 117,
+  "fp32_size_mb": 27.58,
+  "int8_export": "NOT_EXPORTED (see scripts/export_master_model.py to generate)",
+  "onnx_export": "NOT_EXPORTED (see scripts/export_master_model.py to generate)"
 }

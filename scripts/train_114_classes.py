@@ -14,11 +14,13 @@ import numpy as np
 import pandas as pd
 import torch
 from PIL import Image
+from sklearn.metrics import balanced_accuracy_score, f1_score
 from sklearn.model_selection import StratifiedShuffleSplit
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 
+from ml.fairness.metrics import expected_calibration_error
 from ml.models.architectures import build_model
 
 FITZ17K_CSV_URL = "https://raw.githubusercontent.com/mattgroh/fitzpatrick17k/main/fitzpatrick17k.csv"
@@ -207,20 +209,29 @@ def main() -> None:
         print(f"Epoch {ep}/{args.epochs} | loss={total_loss / len(train_df):.4f}")
 
     model.eval()
-    correct, top5_correct, total = 0, 0, 0
-    energies = []
+    all_probs, all_preds, all_labels, energies = [], [], [], []
+    top5_correct, total = 0, 0
     with torch.no_grad():
         for imgs, labels in te_loader:
             logits = model(imgs.to(device))
-            preds = torch.argmax(logits, dim=1).cpu()
+            probs = torch.softmax(logits, dim=1).cpu().numpy()
+            preds = np.argmax(probs, axis=1)
             top5 = torch.topk(logits, k=min(5, len(classes)), dim=1).indices.cpu()
-            correct += int((preds == labels).sum())
+            all_probs.append(probs)
+            all_preds.extend(preds.tolist())
+            all_labels.extend(labels.tolist())
             top5_correct += int(sum(int(labels[i]) in top5[i].tolist() for i in range(len(labels))))
             total += len(labels)
             energies.extend((-torch.logsumexp(logits, dim=1)).cpu().tolist())
 
-    acc = round(correct / max(1, total), 4)
+    probs_np = np.vstack(all_probs)
+    y_true = np.array(all_labels)
+    y_pred = np.array(all_preds)
+    acc = round(float(np.mean(y_true == y_pred)), 4)
     top5_acc = round(top5_correct / max(1, total), 4)
+    bal_acc = round(float(balanced_accuracy_score(y_true, y_pred)), 4)
+    macro_f1 = round(float(f1_score(y_true, y_pred, average="macro", zero_division=0)), 4)
+    ece = expected_calibration_error(probs_np, y_true)
     ood_thresh = round(float(np.percentile(energies, 95)), 4)
 
     master_dir = Path("models/master_model")
@@ -231,6 +242,7 @@ def main() -> None:
             "architecture": args.arch,
             "master_model_name": "dermafair_master_114_v1",
             "classes": classes,
+            "img_size": args.img_size,
             "ood_energy_threshold": ood_thresh,
         },
         master_dir / "model_weights.pt",
@@ -241,10 +253,15 @@ def main() -> None:
             {
                 "master_model_name": "dermafair_master_114_v1",
                 "selected_architecture": args.arch,
+                "is_ensemble": False,
                 "num_classes": len(classes),
                 "dataset": args.dataset,
+                "img_size": args.img_size,
                 "test_accuracy": acc,
                 "test_top5_accuracy": top5_acc,
+                "test_balanced_accuracy": bal_acc,
+                "test_macro_f1": macro_f1,
+                "test_ece": ece,
                 "ood_energy_threshold_p95": ood_thresh,
             },
             indent=2,

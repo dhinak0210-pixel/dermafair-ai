@@ -16,8 +16,8 @@ def validate_and_inspect_image(file_bytes: bytes, max_size_mb: int = 10) -> dict
         img = Image.open(BytesIO(file_bytes))
         img.verify()
         img = Image.open(BytesIO(file_bytes)).convert("RGB")
-    except (UnidentifiedImageError, Exception) as exc:
-        return {"valid": False, "error": f"Invalid or corrupted image file: {exc}"}
+    except (UnidentifiedImageError, OSError, ValueError):
+        return {"valid": False, "error": "Invalid or corrupted image file."}
 
     width, height = img.size
     if width < 32 or height < 32:
@@ -28,10 +28,11 @@ def validate_and_inspect_image(file_bytes: bytes, max_size_mb: int = 10) -> dict
     blur_score = float(cv2.Laplacian(gray, cv2.CV_64F).var())
     brightness = float(np.mean(gray))
     contrast = float(np.std(gray))
+    flat_ratio = float(np.mean(np.abs(np.diff(gray.astype(np.int16), axis=1)) <= 1))
 
     warnings = []
-    if contrast < 5.0:
-        warnings.append("Image has near-zero texture/contrast (flat or solid color).")
+    if contrast < 5.0 or flat_ratio >= 0.92:
+        warnings.append("Image has near-zero texture or uniform flat regions (likely synthetic or non-photographic).")
     if blur_score < 25.0:
         warnings.append("Image appears blurry (low Laplacian variance).")
     if brightness < 35.0:

@@ -1,10 +1,13 @@
 import json
+import time
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 
 from backend.core.config import settings
+from backend.core.metrics import metrics_store
+from backend.core.rate_limit import predict_rate_limiter
 from backend.database.models import PredictionLog, ResearchReference
 from backend.database.session import get_db
 from ml.inference.predictor import DISCLAIMER, run_inference
@@ -33,10 +36,12 @@ def get_overview():
 
 @router.post("/predict")
 async def predict_skin_lesion(
+    request: Request,
     file: UploadFile = File(...),
     model_name: str = Form("dermafair_master_v1"),
     db: Session = Depends(get_db),
 ):
+    predict_rate_limiter.check(request)
     ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
     allowed = settings.allowed_extensions_set
     if "*" not in allowed and ext not in allowed:
@@ -45,7 +50,23 @@ async def predict_skin_lesion(
             detail=f"Unsupported file extension '.{ext}'. Allowed: {', '.join(sorted(allowed))}.",
         )
 
-    file_bytes = await file.read()
+    max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+    chunks: list[bytes] = []
+    total_bytes = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Uploaded file exceeds {settings.MAX_UPLOAD_SIZE_MB} MB limit.",
+            )
+        chunks.append(chunk)
+    file_bytes = b"".join(chunks)
+
+    t0 = time.perf_counter()
     result = run_inference(
         file_bytes=file_bytes,
         model_name=model_name,
@@ -56,6 +77,7 @@ async def predict_skin_lesion(
         raise HTTPException(status_code=400, detail=result["error"])
 
     if result.get("model_available"):
+        metrics_store.record_inference(bool(result.get("abstained")), time.perf_counter() - t0)
         log = PredictionLog(
             model_version=result.get("model_name", model_name),
             predicted_class=result["predicted_class"],

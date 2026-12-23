@@ -1,11 +1,17 @@
 {
   "master_model_name": "dermafair_master_114_v1",
   "selected_architecture": "densenet121",
+  "is_ensemble": false,
   "num_classes": 117,
   "dataset": "scin",
+  "is_synthetic": false,
+  "img_size": 224,
+  "test_samples": 593,
   "test_accuracy": 0.1383,
   "test_top5_accuracy": 0.4688,
+  "test_balanced_accuracy": 0.0471,
+  "test_macro_f1": 0.0426,
+  "test_ece": 0.0632,
   "ood_energy_threshold_p95": -1.9347,
-  "model_size_mb": 27.58,
-  "test_macro_f1": 0.4688
+  "model_size_mb": 27.58
 }

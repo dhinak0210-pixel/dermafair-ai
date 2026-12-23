@@ -9,9 +9,10 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "DermaFair AI"
     APP_ENV: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
 
     SECRET_KEY: str = "dev-secret-key-change-in-production"
+    ADMIN_BOOTSTRAP_TOKEN: str = ""
 
     @model_validator(mode="after")
     def _ensure_prod_secret(self):
@@ -35,7 +36,10 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        origins = [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip() and o.strip() != "*"]
+        if not origins:
+            return ["https://dermafair-ai.vercel.app"]
+        return origins
 
     @property
     def allowed_extensions_set(self) -> set[str]:

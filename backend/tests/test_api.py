@@ -1,7 +1,7 @@
 from io import BytesIO
 
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from backend.app.main import app
 from backend.database.session import Base, engine
@@ -10,8 +10,11 @@ Base.metadata.create_all(bind=engine)
 client = TestClient(app)
 
 
-def _make_png_bytes(width: int = 128, height: int = 128) -> bytes:
-    img = Image.new("RGB", (width, height), color=(180, 130, 110))
+def _make_png_bytes(width: int = 128, height: int = 128, with_ellipse: bool = False) -> bytes:
+    img = Image.new("RGB", (width, height), color=(225, 190, 170))
+    if with_ellipse:
+        draw = ImageDraw.Draw(img)
+        draw.ellipse([32, 32, 96, 96], fill=(110, 65, 45))
     buf = BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
@@ -21,6 +24,14 @@ def test_health_endpoint():
     res = client.get("/health")
     assert res.status_code == 200
     assert res.json()["status"] == "healthy"
+    assert res.headers.get("X-Content-Type-Options") == "nosniff"
+    assert res.headers.get("X-Frame-Options") == "DENY"
+
+
+def test_cors_blocks_evil_origin():
+    res = client.get("/api/v1/overview", headers={"Origin": "https://evil-attacker.example.com"})
+    assert res.status_code == 200
+    assert res.headers.get("access-control-allow-origin") != "https://evil-attacker.example.com"
 
 
 def test_overview_endpoint():
@@ -42,9 +53,40 @@ def test_predict_rejects_corrupted_non_image():
     res = client.post(
         "/api/v1/predict",
         files={"file": ("test.txt", b"not an image", "text/plain")},
-        data={"model_name": "mobilenet_v3_small"},
+        data={"model_name": "dermafair_master_v1"},
     )
     assert res.status_code == 400
+
+
+def test_predict_rejects_corrupted_image_without_stack_leak():
+    res = client.post(
+        "/api/v1/predict",
+        files={"file": ("corrupt.png", b"not-a-real-png-header", "image/png")},
+        data={"model_name": "dermafair_master_v1"},
+    )
+    assert res.status_code == 400
+    assert "BytesIO" not in res.json()["detail"]
+    assert res.json()["detail"] == "Invalid or corrupted image file."
+
+
+def test_predict_rejects_path_traversal_model_name():
+    img_bytes = _make_png_bytes()
+    res = client.post(
+        "/api/v1/predict",
+        files={"file": ("lesion.png", img_bytes, "image/png")},
+        data={"model_name": "../../etc/passwd"},
+    )
+    assert res.status_code == 400
+
+
+def test_predict_rejects_oversized_upload_413():
+    oversized = b"\x89PNG\r\n\x1a\n" + b"0" * (10 * 1024 * 1024 + 1024)
+    res = client.post(
+        "/api/v1/predict",
+        files={"file": ("huge.png", oversized, "image/png")},
+        data={"model_name": "dermafair_master_v1"},
+    )
+    assert res.status_code == 413
 
 
 def test_predict_supports_webp_format():
@@ -54,18 +96,18 @@ def test_predict_supports_webp_format():
     res = client.post(
         "/api/v1/predict",
         files={"file": ("lesion.webp", buf.getvalue(), "image/webp")},
-        data={"model_name": "mobilenet_v3_small"},
+        data={"model_name": "dermafair_master_v1"},
     )
     assert res.status_code == 200
     assert res.json()["valid"] is True
 
 
 def test_predict_valid_png_with_gradcam():
-    img_bytes = _make_png_bytes()
+    img_bytes = _make_png_bytes(with_ellipse=True)
     res = client.post(
         "/api/v1/predict",
         files={"file": ("lesion.png", img_bytes, "image/png")},
-        data={"model_name": "mobilenet_v3_small"},
+        data={"model_name": "dermafair_master_v1"},
     )
     assert res.status_code == 200
     data = res.json()
@@ -76,6 +118,19 @@ def test_predict_valid_png_with_gradcam():
     assert "ood_score" in data
     assert "gradcam_base64" in data
     assert "disclaimer" in data
+
+
+def test_predict_synthetic_flat_ellipse_abstains_as_ood():
+    img_bytes = _make_png_bytes(width=224, height=224, with_ellipse=True)
+    res = client.post(
+        "/api/v1/predict",
+        files={"file": ("synth_ellipse.png", img_bytes, "image/png")},
+        data={"model_name": "dermafair_master_v1"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["is_unknown"] is True
+    assert data["abstained"] is True
 
 
 def test_master_model_endpoint():
@@ -92,17 +147,18 @@ def test_datasets_endpoint():
     assert len(data["datasets"]) >= 5
 
 
-def test_auth_and_rbac_flow():
+def test_auth_and_non_admin_registration():
     import uuid
 
     uname = f"user_{uuid.uuid4().hex[:8]}"
     email = f"{uname}@example.org"
     reg = client.post(
         "/api/v1/auth/register",
-        json={"username": uname, "email": email, "password": "StrongPassword123!", "role": "researcher"},
+        json={"username": uname, "email": email, "password": "StrongPassword123!", "role": "admin"},
     )
     assert reg.status_code == 201
-    assigned_role = reg.json()["role"]
+    # Must never self-register as admin
+    assert reg.json()["role"] == "researcher"
 
     login = client.post("/api/v1/auth/login", json={"username": uname, "password": "StrongPassword123!"})
     assert login.status_code == 200
@@ -112,13 +168,16 @@ def test_auth_and_rbac_flow():
     assert me.status_code == 200
     assert me.json()["username"] == uname
 
-    # Admin endpoint requires admin role
     admin_res = client.get("/api/v1/admin/users", headers={"Authorization": f"Bearer {token}"})
-    if assigned_role == "admin":
-        assert admin_res.status_code == 200
-    else:
-        assert admin_res.status_code == 403
+    assert admin_res.status_code == 403
 
-    # Unauthenticated access must be rejected
     unauth = client.get("/api/v1/auth/me")
     assert unauth.status_code == 401
+
+
+def test_metrics_endpoint_reports_counters():
+    res = client.get("/metrics")
+    assert res.status_code == 200
+    assert "dermafair_requests_total" in res.text
+    assert "dermafair_inference_total" in res.text
+    assert "dermafair_abstentions_total" in res.text

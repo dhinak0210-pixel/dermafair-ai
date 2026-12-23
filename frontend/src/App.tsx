@@ -4,36 +4,74 @@ import {
   AlertTriangle,
   Brain,
   CheckCircle2,
+  Cpu,
+  Database,
   Eye,
+  Scale,
   Upload,
 } from 'lucide-react'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 
-type Tab = 'overview' | 'analyze'
-
-interface DiseaseMetric {
-  disease: string
-  precision: number
-  recall: number
-  f1_score: number
-  support: number
-  predicted_count: number
-}
+type Tab = 'overview' | 'analyze' | 'fairness' | 'datasets' | 'master'
 
 interface ModelSummary {
   architecture: string
+  backbone_architecture?: string
   dataset: string
   is_synthetic: boolean
   test_samples: number
   accuracy: number
+  top5_accuracy?: number
   balanced_accuracy: number
   macro_f1: number
-  roc_auc_ovr: number
   ece: number
-  confusion_matrix?: number[][]
-  per_class_metrics?: DiseaseMetric[]
-  disease_fairness?: Record<string, Record<string, { sample_count: number; recall: number }>>
+}
+
+interface MasterModelInfo {
+  master_model_name: string
+  selected_architecture: string
+  is_ensemble?: boolean
+  num_classes?: number
+  dataset: string
+  is_synthetic?: boolean
+  img_size?: number
+  test_samples?: number
+  test_accuracy: number
+  test_top5_accuracy?: number
+  test_balanced_accuracy?: number
+  test_macro_f1: number
+  test_ece?: number
+  ood_energy_threshold_p95?: number
+  model_size_mb: number
+}
+
+interface DatasetRow {
+  dataset_id: string
+  name: string
+  official_source: string
+  modality: string
+  approx_images: string
+  skin_tone_annotations: string
+  license: string
+  download_status: string
+}
+
+interface FairnessModel {
+  architecture: string
+  dataset: string
+  is_synthetic: boolean
   fairness: {
     max_min_recall_gap: number
+    note?: string
     subgroups: Record<
       string,
       {
@@ -63,7 +101,7 @@ interface PredictionResult {
   abstained?: boolean
   abstention_reason?: string | null
   class_probabilities?: Record<string, number>
-  gradcam_base64?: string
+  gradcam_base64?: string | null
   quality?: {
     width: number
     height: number
@@ -83,87 +121,109 @@ const DISCLAIMER =
 export default function App() {
   const [tab, setTab] = useState<Tab>('overview')
   const [models, setModels] = useState<ModelSummary[]>([])
-  const [masterModel, setMasterModel] = useState<{
-    selected_architecture: string
-    test_macro_f1: number
-    test_accuracy: number
-    model_size_mb: number
-  } | null>(null)
-  const [datasets, setDatasets] = useState<
-    Array<{ dataset_id: string; name: string; license: string; download_status: string; approx_images: string }>
-  >([])
+  const [masterModel, setMasterModel] = useState<MasterModelInfo | null>(null)
+  const [datasets, setDatasets] = useState<DatasetRow[]>([])
+  const [fairnessModels, setFairnessModels] = useState<FairnessModel[]>([])
+  const [selectedFairnessIdx, setSelectedFairnessIdx] = useState(0)
+
+  const [apiLoading, setApiLoading] = useState(true)
+  const [apiError, setApiError] = useState<string | null>(null)
+
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [prediction, setPrediction] = useState<PredictionResult | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [predictLoading, setPredictLoading] = useState(false)
+  const [predictError, setPredictError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch('/api/v1/overview')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.models) setModels(data.models)
-      })
-      .catch(() => {
-        /* backend may not be running in static preview */
-      })
-    fetch('/api/v1/master-model')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.master_model) setMasterModel(data.master_model)
-      })
-      .catch(() => {})
-    fetch('/api/v1/datasets')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.datasets) setDatasets(data.datasets)
-      })
-      .catch(() => {})
+    let cancelled = false
+    async function loadDashboard() {
+      setApiLoading(true)
+      setApiError(null)
+      try {
+        const [ovRes, mmRes, dsRes, frRes] = await Promise.all([
+          fetch('/api/v1/overview'),
+          fetch('/api/v1/master-model'),
+          fetch('/api/v1/datasets'),
+          fetch('/api/v1/fairness'),
+        ])
+        if (!ovRes.ok || !mmRes.ok || !dsRes.ok || !frRes.ok) {
+          throw new Error('One or more backend API endpoints returned an error.')
+        }
+        const [ov, mm, ds, fr] = await Promise.all([
+          ovRes.json(),
+          mmRes.json(),
+          dsRes.json(),
+          frRes.json(),
+        ])
+        if (cancelled) return
+        setModels(ov.models ?? [])
+        setMasterModel(mm.master_model ?? null)
+        setDatasets(ds.datasets ?? [])
+        const frList: FairnessModel[] = fr.models ?? []
+        setFairnessModels(frList)
+        // Prefer SCIN 3-FST model in fairness view if available
+        const scinIdx = frList.findIndex(
+          (m) => m.dataset.includes('scin') && Object.keys(m.fairness.subgroups).length >= 2,
+        )
+        if (scinIdx >= 0) setSelectedFairnessIdx(scinIdx)
+      } catch {
+        if (!cancelled) {
+          setApiError(
+            'Unable to reach the DermaFair AI backend API. If hosted on Render free tier, wait ~30s for cold start and refresh.',
+          )
+        }
+      } finally {
+        if (!cancelled) setApiLoading(false)
+      }
+    }
+    loadDashboard()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null
     setFile(f)
     setPrediction(null)
-    setError(null)
+    setPredictError(null)
     if (f) setPreviewUrl(URL.createObjectURL(f))
   }
 
   const handlePredict = async () => {
     if (!file) return
-    setLoading(true)
-    setError(null)
+    setPredictLoading(true)
+    setPredictError(null)
     try {
       const form = new FormData()
       form.append('file', file)
-      form.append('model_name', 'dermafair_master_v1')
+      form.append('model_name', masterModel?.master_model_name ?? 'dermafair_master_114_v1')
       const res = await fetch('/api/v1/predict', { method: 'POST', body: form })
       const data = await res.json()
       if (!res.ok) {
-        setError(data.detail || 'Prediction failed')
+        setPredictError(data.detail || 'Prediction request failed.')
       } else {
         setPrediction(data)
       }
     } catch {
-      setError('Could not reach backend API. Ensure FastAPI is running on port 8000.')
+      setPredictError(
+        'Backend request failed or timed out. If the server is waking from cold start, please retry in 30 seconds.',
+      )
     } finally {
-      setLoading(false)
+      setPredictLoading(false)
     }
   }
 
-  const activeModel = models[0]
-  const fairnessChartData = activeModel
-    ? Object.entries(activeModel.fairness.subgroups).map(([group, m]) => ({
-        group,
+  const activeFairness = fairnessModels[selectedFairnessIdx] ?? fairnessModels[0]
+  const fairnessChartData = activeFairness
+    ? Object.entries(activeFairness.fairness.subgroups).map(([group, m]) => ({
+        group: `${group} (n=${m.sample_count})`,
         accuracy: m.accuracy,
-        f1: m.f1_macro,
+        recall: m.recall_macro,
         ece: m.ece,
-        samples: m.sample_count,
       }))
     : []
-
-  const diseaseMetrics = activeModel?.per_class_metrics ?? []
-  const diseaseFairness = activeModel?.disease_fairness ?? {}
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -181,16 +241,19 @@ export default function App() {
             <div>
               <h1 className="text-lg font-semibold tracking-tight">DermaFair AI</h1>
               <p className="text-xs text-slate-400">
-                Multimodal Skin Disease Classification & Fairness Intelligence
+                Multimodal Skin Disease Classification & Fairness Intelligence (Research Prototype)
               </p>
             </div>
           </div>
 
-          <nav className="flex gap-2" aria-label="Primary">
+          <nav className="flex flex-wrap gap-2" aria-label="Primary">
             {(
               [
                 ['overview', 'Overview', Activity],
                 ['analyze', 'Image Analysis', Upload],
+                ['fairness', 'Fairness', Scale],
+                ['datasets', 'Datasets', Database],
+                ['master', 'Master Model', Cpu],
               ] as const
             ).map(([id, label, Icon]) => (
               <button
@@ -211,44 +274,61 @@ export default function App() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+        {apiError && (
+          <div className="p-4 rounded-xl bg-rose-950/60 border border-rose-700/50 text-sm text-rose-200">
+            {apiError}
+          </div>
+        )}
+
         {tab === 'overview' && (
           <section className="space-y-6">
             <div className="grid md:grid-cols-3 gap-4">
               <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
                 <p className="text-xs text-slate-400 uppercase">Active Platform Model</p>
-                <p className="text-2xl font-bold mt-1 font-mono text-cyan-300">dermafair_master_v1</p>
-                <p className="text-xs text-slate-500 mt-1">Unified from all 10 fine-tuned models</p>
-              </div>
-              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-                <p className="text-xs text-slate-400 uppercase">Master Model</p>
-                <p className="text-2xl font-bold mt-1 font-mono text-cyan-300">
-                  {masterModel?.selected_architecture ?? 'N/A'}
+                <p className="text-xl font-bold mt-1 font-mono text-cyan-300">
+                  {apiLoading ? 'Loading...' : masterModel?.master_model_name ?? 'Unavailable'}
                 </p>
-                <p className="text-xs text-slate-500 mt-1">
-                  {masterModel ? `${masterModel.model_size_mb} MB | Test F1: ${(masterModel.test_macro_f1 * 100).toFixed(1)}%` : 'Run training'}
+                <p className="text-xs text-slate-400 mt-1">
+                  {masterModel
+                    ? `${masterModel.selected_architecture} | ${masterModel.num_classes ?? '—'} classes | ${masterModel.model_size_mb} MB`
+                    : 'Waiting for backend'}
                 </p>
               </div>
               <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-                <p className="text-xs text-slate-400 uppercase">Verified Datasets</p>
-                <p className="text-2xl font-bold mt-1">{datasets.length}</p>
-                <p className="text-xs text-slate-500 mt-1">Demo Synthetic active locally</p>
+                <p className="text-xs text-slate-400 uppercase">Active Training Dataset</p>
+                <p className="text-xl font-bold mt-1 font-mono text-emerald-300">
+                  {apiLoading ? 'Loading...' : masterModel?.dataset ?? 'Unavailable'}
+                </p>
+                <p className="text-xs text-slate-400 mt-1">
+                  {masterModel
+                    ? `Top-1: ${(masterModel.test_accuracy * 100).toFixed(1)}% | Top-5: ${((masterModel.test_top5_accuracy ?? 0) * 100).toFixed(1)}%`
+                    : '—'}
+                </p>
+              </div>
+              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
+                <p className="text-xs text-slate-400 uppercase">Registered Datasets</p>
+                <p className="text-2xl font-bold mt-1">{apiLoading ? '—' : datasets.length}</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Public dermatology & fairness benchmarks
+                </p>
               </div>
             </div>
 
             <div className="p-5 rounded-xl bg-slate-900 border border-slate-800">
-              <h2 className="text-base font-semibold mb-3">Evaluated Models (Actual Test Split)</h2>
-              {models.length === 0 ? (
-                <p className="text-sm text-slate-400">
-                  No evaluation summary found yet. Run <code>make train-demo</code> to train and evaluate models.
-                </p>
+              <h2 className="text-base font-semibold mb-3">Evaluated Models (Held-Out Test Split)</h2>
+              {apiLoading ? (
+                <p className="text-sm text-slate-400">Loading model evaluation metrics...</p>
+              ) : models.length === 0 ? (
+                <p className="text-sm text-slate-400">No evaluation summary found.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm text-left">
                     <thead className="text-xs text-slate-400 border-b border-slate-800">
                       <tr>
-                        <th className="py-2 pr-4">Architecture</th>
+                        <th className="py-2 pr-4">Model</th>
                         <th className="py-2 pr-4">Dataset</th>
-                        <th className="py-2 pr-4">Accuracy</th>
+                        <th className="py-2 pr-4">Top-1 Acc</th>
+                        <th className="py-2 pr-4">Top-5 Acc</th>
                         <th className="py-2 pr-4">Balanced Acc</th>
                         <th className="py-2 pr-4">Macro F1</th>
                         <th className="py-2 pr-4">ECE</th>
@@ -260,6 +340,9 @@ export default function App() {
                           <td className="py-2.5 pr-4 font-mono text-cyan-300">{m.architecture}</td>
                           <td className="py-2.5 pr-4">{m.dataset}</td>
                           <td className="py-2.5 pr-4">{(m.accuracy * 100).toFixed(1)}%</td>
+                          <td className="py-2.5 pr-4">
+                            {m.top5_accuracy != null ? `${(m.top5_accuracy * 100).toFixed(1)}%` : '—'}
+                          </td>
                           <td className="py-2.5 pr-4">{(m.balanced_accuracy * 100).toFixed(1)}%</td>
                           <td className="py-2.5 pr-4">{(m.macro_f1 * 100).toFixed(1)}%</td>
                           <td className="py-2.5 pr-4">{m.ece.toFixed(4)}</td>
@@ -278,18 +361,23 @@ export default function App() {
             <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
               <h2 className="text-base font-semibold">Skin Image Analysis (Experimental)</h2>
               <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300">
-                Active Model: <span className="font-mono text-cyan-300">dermafair_master_v1</span> (10-Model Distilled Master Model)
+                Active Model:{' '}
+                <span className="font-mono text-cyan-300">
+                  {masterModel?.master_model_name ?? 'dermafair_master_114_v1'}
+                </span>{' '}
+                ({masterModel?.selected_architecture ?? 'densenet121'},{' '}
+                {masterModel?.num_classes ?? 117} classes)
               </div>
 
               <div>
                 <label htmlFor="lesion-upload" className="block text-xs text-slate-400 mb-1">
-                  Upload Image (All Image Formats: JPG, PNG, WebP, BMP, TIFF, GIF, etc.)
+                  Supported Formats: JPG, JPEG, PNG, WebP (max 10 MB)
                 </label>
                 <input
                   id="lesion-upload"
                   name="file"
                   type="file"
-                  accept="image/*"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                   onChange={handleFileChange}
                   className="block w-full text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-cyan-600 file:text-white hover:file:bg-cyan-500"
                 />
@@ -305,19 +393,19 @@ export default function App() {
 
               <button
                 onClick={handlePredict}
-                disabled={!file || loading}
+                disabled={!file || predictLoading}
                 className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-sm font-medium"
               >
-                {loading ? 'Analyzing...' : 'Run Experimental Analysis'}
+                {predictLoading ? 'Analyzing...' : 'Run Experimental Analysis'}
               </button>
 
-              {error && <p className="text-sm text-rose-400">{error}</p>}
+              {predictError && <p className="text-sm text-rose-400">{predictError}</p>}
             </div>
 
             <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
               <h2 className="text-base font-semibold flex items-center gap-2">
                 <Eye className="w-4 h-4 text-cyan-400" />
-                Prediction & Grad-CAM Explanation
+                Prediction & Reliability Explanation
               </h2>
 
               {!prediction ? (
@@ -395,7 +483,7 @@ export default function App() {
                       {prediction.quality?.blur_score} | Brightness: {prediction.quality?.brightness}
                     </span>
                   </div>
-                  {prediction.gradcam_base64 && (
+                  {prediction.gradcam_base64 ? (
                     <div>
                       <p className="text-xs text-slate-400 mb-1">
                         Grad-CAM Attribution (Research Aid Only)
@@ -406,10 +494,156 @@ export default function App() {
                         className="w-48 h-48 rounded-lg border border-slate-700"
                       />
                     </div>
+                  ) : (
+                    <p className="text-xs text-slate-500">
+                      Grad-CAM heatmap disabled on 512 MB low-memory cloud tier.
+                    </p>
                   )}
                 </div>
               )}
             </div>
+          </section>
+        )}
+
+        {tab === 'fairness' && (
+          <section className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-semibold">
+                Skin-Tone Subgroup Fairness ({activeFairness?.architecture ?? 'N/A'})
+              </h2>
+              <div className="flex items-center gap-3">
+                {fairnessModels.length > 0 && (
+                  <select
+                    aria-label="Select evaluated model for fairness"
+                    value={selectedFairnessIdx}
+                    onChange={(e) => setSelectedFairnessIdx(Number(e.target.value))}
+                    className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs"
+                  >
+                    {fairnessModels.map((m, idx) => (
+                      <option key={`${m.architecture}-${idx}`} value={idx}>
+                        {m.architecture} ({m.dataset})
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {activeFairness && (
+                  <span className="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">
+                    Max-Min Recall Gap: {activeFairness.fairness.max_min_recall_gap}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {fairnessChartData.length === 0 ? (
+              <p className="text-sm text-slate-400">No subgroup fairness annotations available.</p>
+            ) : (
+              <>
+                <div className="h-72">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={fairnessChartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                      <XAxis dataKey="group" stroke="#94a3b8" />
+                      <YAxis stroke="#94a3b8" domain={[0, 1]} />
+                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155' }} />
+                      <Legend />
+                      <Bar dataKey="accuracy" name="Accuracy" fill="#22d3ee" />
+                      <Bar dataKey="recall" name="Macro Recall" fill="#818cf8" />
+                      <Bar dataKey="ece" name="ECE (lower=better)" fill="#f59e0b" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="text-xs text-slate-400 border-b border-slate-800">
+                      <tr>
+                        <th className="py-2 pr-4">Subgroup</th>
+                        <th className="py-2 pr-4">Samples</th>
+                        <th className="py-2 pr-4">Accuracy (95% Wilson CI)</th>
+                        <th className="py-2 pr-4">Macro Recall</th>
+                        <th className="py-2 pr-4">Macro F1</th>
+                        <th className="py-2 pr-4">ECE</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800">
+                      {Object.entries(activeFairness.fairness.subgroups).map(([grp, m]) => (
+                        <tr key={grp}>
+                          <td className="py-2 pr-4 font-mono text-cyan-300">{grp}</td>
+                          <td className="py-2 pr-4">{m.sample_count}</td>
+                          <td className="py-2 pr-4">
+                            {(m.accuracy * 100).toFixed(1)}% ({(m.accuracy_ci_95[0] * 100).toFixed(1)}%–{(m.accuracy_ci_95[1] * 100).toFixed(1)}%)
+                          </td>
+                          <td className="py-2 pr-4">{(m.recall_macro * 100).toFixed(1)}%</td>
+                          <td className="py-2 pr-4">{(m.f1_macro * 100).toFixed(1)}%</td>
+                          <td className="py-2 pr-4">{m.ece.toFixed(4)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        {tab === 'datasets' && (
+          <section className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+            <h2 className="text-base font-semibold">Registered Datasets & Provenance</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="text-xs text-slate-400 border-b border-slate-800">
+                  <tr>
+                    <th className="py-2 pr-4">Dataset</th>
+                    <th className="py-2 pr-4">Modality</th>
+                    <th className="py-2 pr-4">Images</th>
+                    <th className="py-2 pr-4">Skin Tone</th>
+                    <th className="py-2 pr-4">License</th>
+                    <th className="py-2 pr-4">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800">
+                  {datasets.map((d) => (
+                    <tr key={d.dataset_id}>
+                      <td className="py-2.5 pr-4 font-medium text-cyan-300">{d.name}</td>
+                      <td className="py-2.5 pr-4">{d.modality}</td>
+                      <td className="py-2.5 pr-4">{d.approx_images}</td>
+                      <td className="py-2.5 pr-4">{d.skin_tone_annotations}</td>
+                      <td className="py-2.5 pr-4">{d.license}</td>
+                      <td className="py-2.5 pr-4 font-mono text-xs">{d.download_status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {tab === 'master' && (
+          <section className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+            <h2 className="text-base font-semibold">Master Model Card & Verification Metrics</h2>
+            {!masterModel ? (
+              <p className="text-sm text-slate-400">Master model metadata not loaded.</p>
+            ) : (
+              <div className="grid md:grid-cols-2 gap-4 text-sm">
+                <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
+                  <p><span className="text-slate-400">Model Name:</span> <span className="font-mono text-cyan-300">{masterModel.master_model_name}</span></p>
+                  <p><span className="text-slate-400">Architecture:</span> {masterModel.selected_architecture} ({masterModel.is_ensemble ? 'Ensemble' : 'Single Backbone'})</p>
+                  <p><span className="text-slate-400">Dataset:</span> {masterModel.dataset} (Synthetic: {String(Boolean(masterModel.is_synthetic))})</p>
+                  <p><span className="text-slate-400">Classes:</span> {masterModel.num_classes ?? '—'}</p>
+                  <p><span className="text-slate-400">Input Resolution:</span> {masterModel.img_size ?? 224}×{masterModel.img_size ?? 224}</p>
+                  <p><span className="text-slate-400">Checkpoint Size:</span> {masterModel.model_size_mb} MB</p>
+                </div>
+                <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
+                  <p><span className="text-slate-400">Held-Out Test Samples:</span> {masterModel.test_samples ?? '—'}</p>
+                  <p><span className="text-slate-400">Top-1 Accuracy:</span> {(masterModel.test_accuracy * 100).toFixed(2)}%</p>
+                  <p><span className="text-slate-400">Top-5 Accuracy:</span> {masterModel.test_top5_accuracy != null ? `${(masterModel.test_top5_accuracy * 100).toFixed(2)}%` : '—'}</p>
+                  <p><span className="text-slate-400">Balanced Accuracy:</span> {masterModel.test_balanced_accuracy != null ? `${(masterModel.test_balanced_accuracy * 100).toFixed(2)}%` : '—'}</p>
+                  <p><span className="text-slate-400">Macro F1:</span> {(masterModel.test_macro_f1 * 100).toFixed(2)}%</p>
+                  <p><span className="text-slate-400">ECE (Calibration):</span> {masterModel.test_ece ?? '—'}</p>
+                  <p><span className="text-slate-400">OOD Energy Threshold (p95):</span> {masterModel.ood_energy_threshold_p95 ?? '—'}</p>
+                </div>
+              </div>
+            )}
           </section>
         )}
       </main>

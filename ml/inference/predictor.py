@@ -1,6 +1,7 @@
 import gc
 import math
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -20,19 +21,25 @@ DISCLAIMER = (
     "Consult a qualified healthcare professional for medical concerns."
 )
 
-_TRANSFORM = transforms.Compose(
-    [
-        transforms.Resize((128, 128)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-    ]
-)
+_TRANSFORM_CACHE: dict[int, transforms.Compose] = {}
 
 
-_MODEL_CACHE: dict[str, tuple[torch.nn.Module, list[str], float, str]] = {}
+def _get_transform(img_size: int) -> transforms.Compose:
+    if img_size not in _TRANSFORM_CACHE:
+        _TRANSFORM_CACHE[img_size] = transforms.Compose(
+            [
+                transforms.Resize((img_size, img_size)),
+                transforms.ToTensor(),
+                transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+            ]
+        )
+    return _TRANSFORM_CACHE[img_size]
 
 
-def _get_cached_model(ckpt_path: Path, default_ood_thresh: float) -> tuple[torch.nn.Module, list[str], float, str]:
+_MODEL_CACHE: dict[str, tuple[torch.nn.Module, list[str], float, str, int]] = {}
+
+
+def _get_cached_model(ckpt_path: Path, default_ood_thresh: float) -> tuple[torch.nn.Module, list[str], float, str, int]:
     key = str(ckpt_path.resolve())
     if key not in _MODEL_CACHE:
         ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
@@ -43,7 +50,8 @@ def _get_cached_model(ckpt_path: Path, default_ood_thresh: float) -> tuple[torch
         model.eval()
         ood_thresh = float(ckpt.get("ood_energy_threshold", default_ood_thresh))
         name = str(ckpt.get("master_model_name", ckpt["architecture"]))
-        _MODEL_CACHE[key] = (model, classes, ood_thresh, name)
+        img_size = int(ckpt.get("img_size", 224 if len(classes) > 10 else 128))
+        _MODEL_CACHE[key] = (model, classes, ood_thresh, name, img_size)
     return _MODEL_CACHE[key]
 
 
@@ -56,6 +64,9 @@ def run_inference(
     entropy_threshold: float = 0.85,
     ood_energy_threshold: float = -1.0,
 ) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", model_name) or ".." in model_name or Path(model_name).name != model_name:
+        return {"valid": False, "error": "Invalid model name.", "disclaimer": DISCLAIMER}
+
     quality = validate_and_inspect_image(file_bytes, max_size_mb=max_size_mb)
     if not quality["valid"]:
         return {"valid": False, "error": quality["error"], "disclaimer": DISCLAIMER}
@@ -74,10 +85,10 @@ def run_inference(
             "disclaimer": DISCLAIMER,
         }
 
-    model, classes, ood_energy_threshold, cached_name = _get_cached_model(ckpt_path, ood_energy_threshold)
+    model, classes, ood_energy_threshold, cached_name, img_size = _get_cached_model(ckpt_path, ood_energy_threshold)
 
     img = quality["image"]
-    tensor = _TRANSFORM(img).unsqueeze(0)
+    tensor = _get_transform(img_size)(img).unsqueeze(0)
 
     with torch.no_grad():
         logits = model(tensor)
