@@ -1,0 +1,49 @@
+# DermaFair AI: Multimodal Skin Disease Classification, Open-Set Uncertainty, and Skin-Tone Fairness Auditing
+
+> **Academic Research & Educational Disclaimer:** DermaFair AI is strictly an academic research and educational platform. It is not clinically validated and must not be used for medical diagnosis, treatment, or clinical decision-making.
+
+## Abstract
+We present **DermaFair AI**, an open-source, zero-cost, reproducible research platform for skin disease classification, skin-tone subgroup fairness auditing, explainability (Grad-CAM), and energy-based out-of-distribution (OOD) abstention. Across real public datasets—**ISIC Archive (`n=600`)** and **Google SCIN (`n=762` for 10-model fairness; `n=2,961` across `117` skin conditions for open-set classification)**—we benchmark ten lightweight CNN architectures (`MobileNetV3-Small/Large`, `EfficientNet-B0/B1`, `ResNet-18/34`, `ShuffleNetV2`, `SqueezeNet 1.1`, `DenseNet-121`, and `GhostNet-Lite`) on Tesla T4 GPU and CPU runtimes. Our experiments demonstrate strong binary dermoscopic transfer learning (`83.33%` test accuracy, `0.8391` ROC-AUC with `mobilenet_v3_small`; `81.11%` accuracy, `0.8423` ROC-AUC with `densenet121`), uncover substantial skin-tone performance disparities on SCIN (`max_min_recall_gap = 0.3990` for `mobilenet_v3_large`, with `FST_V_VI` accuracy dropping to `9.09%` at `n=11`), and show open-set scaling to `117` dermatological conditions (`19.56%` test accuracy, ~23× above the `0.85%` random baseline, with calibrated p95 OOD energy threshold `-3.3844`).
+
+## 1. Research Questions
+- **RQ1:** How do ten lightweight CNN architectures compare under identical patient/case-level splits on real dermoscopic (ISIC) vs. crowdsourced consumer phone (SCIN) images?
+- **RQ2:** What skin-tone subgroup accuracy, F1, and calibration (ECE) disparities emerge across Fitzpatrick skin types (`FST_I_II`, `FST_III_IV`, `FST_V_VI`) when evaluated strictly on dermatologist-annotated metadata?
+- **RQ3:** How effectively does energy-based OOD scoring + image quality gating (blur/contrast) prevent confident misclassifications on flat/unknown inputs?
+
+## 2. Datasets & Leakage Prevention
+- **ISIC Archive (`isic_public_v2`, CC-0/CC-BY-NC):** `600` dermoscopic thumbnails (`420 train / 90 val / 90 test`, lesion-level split, 2 classes: `Benign`, `Malignant`).
+- **Google SCIN — 5-Class Balanced FST Benchmark:** `762` consumer phone photos (`533 train / 114 val / 115 test`, `case_id`-level split; `Eczema`, `Folliculitis`, `Insect Bite`, `Tinea`, `Urticaria`; `FST_I_II=369`, `FST_III_IV=335`, `FST_V_VI=58`).
+- **Google SCIN — 117-Class Open-Set Benchmark:** `2,961` readable images across `117` dermatologist-labeled skin conditions (`min_samples >= 2`).
+- **Candidate Registry (`data/dataset_registry.csv`):** Also documents `HAM10000`, `PAD-UFES-20`, `MILK10k`, `BCN20000`, `Fitzpatrick17k` (note: upstream `dermaamin.com` links returned HTTP 404), and `DDI` (requires Stanford AIMI institutional access).
+
+## 3. Experimental Results (Actual Observed Runs)
+
+### 3.1 ISIC Archive 600-Image Transfer Learning (Tesla T4 GPU, `224x224`, 10 epochs)
+| Architecture | Test Accuracy | Balanced Acc | Macro F1 | ROC-AUC | ECE | Train Time |
+|---|---:|---:|---:|---:|---:|---:|
+| `mobilenet_v3_small` | **83.33%** | **80.24%** | **78.97%** | 0.8391 | 0.0928 | 21.05s |
+| `densenet121` | 81.11% | 74.46% | 74.81% | **0.8423** | **0.0648** | 42.65s |
+| `resnet18` | 78.89% | 75.83% | 74.01% | 0.8066 | 0.1077 | **15.26s** |
+
+### 3.2 Google SCIN 10-Model & Fairness Benchmark (`762` Images, Tesla T4 GPU, `224x224`, 8 epochs)
+| Architecture | Val F1 | Test Acc | Test Macro F1 | ROC-AUC | ECE | Max-Min Recall Gap |
+|---|---:|---:|---:|---:|---:|---:|
+| `mobilenet_v3_large` | **0.3846** | 34.78% | 34.01% | 0.6651 | 0.2415 | 0.3990 |
+| `densenet121` | 0.3117 | **37.39%** | **36.63%** | 0.6795 | 0.2343 | 0.2760 |
+| `efficientnet_b1` | 0.3699 | 33.91% | 33.11% | **0.6865** | 0.1284 | 0.1007 |
+| `efficientnet_b0` | 0.3162 | 33.91% | 32.43% | 0.6734 | 0.1486 | 0.3587 |
+| `resnet18` | 0.3131 | 33.04% | 31.94% | 0.6707 | 0.2800 | **0.0180** |
+| `resnet34` | 0.3015 | 27.83% | 27.38% | 0.6380 | 0.4000 | 0.0187 |
+| `mobilenet_v3_small` | 0.2972 | 30.43% | 26.97% | 0.6272 | 0.1434 | 0.0734 |
+| `shufflenet_v2_x1_0` | 0.3506 | 25.22% | 23.52% | 0.6545 | **0.0380** | 0.1620 |
+| `squeezenet1_1` | 0.2519 | 22.61% | 18.65% | 0.5702 | 0.0443 | 0.1048 |
+| `ghostnet_lite` | 0.2596 | 19.13% | 17.99% | 0.4975 | 0.0900 | 0.1905 |
+
+### 3.3 Google SCIN 117-Class Open-Set Training (`2,961` Images, `densenet121`, Tesla T4 GPU, 10 epochs)
+- Training loss decreased monotonically from `4.0308` (Epoch 1) to `1.4654` (Epoch 10).
+- Held-out test accuracy across **117 classes**: **`19.56%`** (random baseline: `0.85%`), with calibrated 95th-percentile OOD energy threshold **`-3.3844`**.
+
+## 4. Limitations & Future Work
+- `FST_V_VI` remains underrepresented in SCIN (`58/762` total, `11/115` in test), yielding wide confidence intervals.
+- Long-tail 117-class classification (`19.56%` acc) requires larger multi-source datasets (full `HAM10000` + `BCN20000` + `PAD-UFES-20` + `DDI`) and hierarchical/long-tail loss weighting.
+- Production Render free tier (`512 MB` RAM) disables Grad-CAM backward passes (`DISABLE_GRADCAM=true`) to prevent OOM; higher-RAM hosts support live Grad-CAM.
