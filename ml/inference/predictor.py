@@ -91,8 +91,9 @@ def run_inference(
     max_entropy = math.log(len(classes))
     norm_entropy = round(entropy / max_entropy, 4) if max_entropy > 0 else 0.0
 
+    effective_conf_thresh = min(abstention_threshold, 0.20) if len(classes) > 10 else abstention_threshold
     low_quality = not quality["quality_ok"]
-    low_conf = confidence < abstention_threshold
+    low_conf = confidence < effective_conf_thresh
     high_entropy = norm_entropy > entropy_threshold
     high_energy = ood_energy > ood_energy_threshold
     is_unknown = low_quality or low_conf or high_entropy or high_energy
@@ -102,7 +103,7 @@ def run_inference(
     if low_quality:
         reasons.extend(quality["warnings"])
     if low_conf:
-        reasons.append(f"low confidence ({confidence:.1%} < {abstention_threshold:.0%})")
+        reasons.append(f"low confidence ({confidence:.1%} < {effective_conf_thresh:.0%})")
     if high_entropy:
         reasons.append(f"high uncertainty entropy ({norm_entropy:.2f})")
     if high_energy:

@@ -368,9 +368,10 @@ export default function App() {
                   </div>
                   {prediction.class_probabilities && (
                     <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
-                      <span className="text-xs text-slate-400 block">All Class Probabilities</span>
+                      <span className="text-xs text-slate-400 block">Top Differential Candidates</span>
                       {Object.entries(prediction.class_probabilities)
                         .sort(([, a], [, b]) => b - a)
+                        .slice(0, 5)
                         .map(([cls, prob]) => (
                           <div key={cls} className="space-y-1">
                             <div className="flex justify-between text-xs">

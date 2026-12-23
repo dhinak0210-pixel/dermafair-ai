@@ -164,9 +164,10 @@ def main() -> None:
     test_df = df.iloc[te_idx].reset_index(drop=True)
 
     train_tf = transforms.Compose([
-        transforms.Resize((args.img_size, args.img_size)),
+        transforms.RandomResizedCrop(args.img_size, scale=(0.75, 1.0)),
         transforms.RandomHorizontalFlip(),
-        transforms.RandomRotation(15),
+        transforms.RandomVerticalFlip(),
+        transforms.ColorJitter(brightness=0.15, contrast=0.15),
         transforms.ToTensor(),
         transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
     ])
@@ -179,10 +180,16 @@ def main() -> None:
     tr_loader = DataLoader(FitzpatrickDataset(train_df, train_tf), batch_size=args.batch_size, shuffle=True, num_workers=2)
     te_loader = DataLoader(FitzpatrickDataset(test_df, eval_tf), batch_size=args.batch_size, shuffle=False, num_workers=2)
 
+    # Sqrt-inverse class weights for long-tail 100+ class balance
+    cls_counts = train_df["label_idx"].value_counts().to_dict()
+    max_c = max(cls_counts.values())
+    weights = torch.tensor([(max_c / max(1, cls_counts.get(i, 1))) ** 0.5 for i in range(len(classes))], dtype=torch.float32, device=device)
+
     model = build_model(args.arch, num_classes=len(classes), pretrained=True).to(device)
-    opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=1e-4)
+    opt = torch.optim.AdamW(model.parameters(), lr=4e-4, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)
-    crit = nn.CrossEntropyLoss(label_smoothing=0.1)
+    crit = nn.CrossEntropyLoss(weight=weights, label_smoothing=0.05)
+    scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
 
     for ep in range(1, args.epochs + 1):
         model.train()
@@ -190,25 +197,30 @@ def main() -> None:
         for imgs, labels in tr_loader:
             imgs, labels = imgs.to(device), labels.to(device)
             opt.zero_grad()
-            loss = crit(model(imgs), labels)
-            loss.backward()
-            opt.step()
+            with torch.amp.autocast("cuda", enabled=device.type == "cuda"):
+                loss = crit(model(imgs), labels)
+            scaler.scale(loss).backward()
+            scaler.step(opt)
+            scaler.update()
             total_loss += float(loss.item()) * len(labels)
         scheduler.step()
         print(f"Epoch {ep}/{args.epochs} | loss={total_loss / len(train_df):.4f}")
 
     model.eval()
-    correct, total = 0, 0
+    correct, top5_correct, total = 0, 0, 0
     energies = []
     with torch.no_grad():
         for imgs, labels in te_loader:
             logits = model(imgs.to(device))
             preds = torch.argmax(logits, dim=1).cpu()
+            top5 = torch.topk(logits, k=min(5, len(classes)), dim=1).indices.cpu()
             correct += int((preds == labels).sum())
+            top5_correct += int(sum(int(labels[i]) in top5[i].tolist() for i in range(len(labels))))
             total += len(labels)
             energies.extend((-torch.logsumexp(logits, dim=1)).cpu().tolist())
 
     acc = round(correct / max(1, total), 4)
+    top5_acc = round(top5_correct / max(1, total), 4)
     ood_thresh = round(float(np.percentile(energies, 95)), 4)
 
     master_dir = Path("models/master_model")
@@ -232,13 +244,14 @@ def main() -> None:
                 "num_classes": len(classes),
                 "dataset": args.dataset,
                 "test_accuracy": acc,
+                "test_top5_accuracy": top5_acc,
                 "ood_energy_threshold_p95": ood_thresh,
             },
             indent=2,
         ),
         encoding="utf-8",
     )
-    print(f"Saved 114-class Master Model | test_acc={acc} | ood_energy_threshold={ood_thresh}")
+    print(f"Saved {len(classes)}-class Master Model | test_acc={acc} | top5_acc={top5_acc} | ood_energy_threshold={ood_thresh}")
 
 
 if __name__ == "__main__":
