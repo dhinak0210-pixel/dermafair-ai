@@ -39,9 +39,23 @@ def _get_transform(img_size: int) -> transforms.Compose:
 _MODEL_CACHE: dict[str, tuple[torch.nn.Module, list[str], float, str, int]] = {}
 
 
+def _verify_master_checksum(ckpt_path: Path) -> None:
+    import hashlib
+    import json
+
+    cfg_path = ckpt_path.parent / "model_config.json"
+    if ckpt_path.name == "model_weights.pt" and cfg_path.exists():
+        expected = json.loads(cfg_path.read_text(encoding="utf-8")).get("sha256")
+        if expected:
+            actual = hashlib.sha256(ckpt_path.read_bytes()).hexdigest()
+            if actual != expected:
+                raise RuntimeError("Model checkpoint SHA-256 verification failed.")
+
+
 def _get_cached_model(ckpt_path: Path, default_ood_thresh: float) -> tuple[torch.nn.Module, list[str], float, str, int]:
     key = str(ckpt_path.resolve())
     if key not in _MODEL_CACHE:
+        _verify_master_checksum(ckpt_path)
         ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
         classes: list[str] = ckpt["classes"]
         model = build_model(ckpt["architecture"], num_classes=len(classes), pretrained=False)

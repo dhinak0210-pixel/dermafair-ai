@@ -61,3 +61,22 @@
 - **Render Free Tier (`512 MB` RAM / `0.1 vCPU`):** `DISABLE_GRADCAM=true` is enabled in production to prevent OOM during backward passes, and SQLite storage is ephemeral unless an external managed PostgreSQL `DATABASE_URL` is provided.
 - **Dataset Scale:** 5+ real public datasets (`isic_public_v2`, `scin`, `ham10000`, `bcn20000`, `milk10k`, and partial `pad_ufes_20`) have verified local images and lesion/case-independent split manifests, while `DDI` requires Stanford AIMI institutional access and `Fitzpatrick17k` upstream links return 404. `FST_V_VI` (`n=52` in the 117-class SCIN test split) still yields wide confidence intervals (`[0.0540, 0.2297]`).
 - **Clinical Readiness:** Strictly an academic research prototype; **NOT** clinically validated.
+
+---
+
+## 5. Missing for Enterprise Production-Grade (Level 5) & Clinical-Grade
+
+### 1. Missing for Enterprise Production-Grade (Level 5)
+- **Managed Database & Backups:** Replace ephemeral Render SQLite with managed PostgreSQL (automated backups, point-in-time recovery, connection pooling, and verified Alembic migrations; `alembic.ini` and `alembic/versions` are already initialized in-repo).
+- **Scalable Compute & Zero Cold Starts:** Move off Render's `512 MB` / `0.1 vCPU` free tier to higher-RAM containers with autoscaling, worker replicas, and no sleep cold starts (which also allows safely re-enabling live Grad-CAM).
+- **Full Observability & Alerting:** Structured JSON logging with `X-Request-ID` trace IDs and Prometheus `/metrics` are now implemented in-repo; still missing external error tracking (e.g., Sentry), latency/error-rate/OOD-drift dashboards, and automated PagerDuty/Slack alerts.
+- **Distributed Rate Limiting & Auth Hardening:** Replace in-memory rate limiting (resets per worker/restart) with Redis-backed limiting, refresh-token/session revocation, MFA for admins, and resolving the remaining upstream `pillow 13.0.0` advisory (`CVE-2026-137940`) when patched.
+- **Automated Testing & Release Safety:** Add Playwright end-to-end tests in CI, staging-before-production environments, canary/blue-green rollouts, automated rollback triggers, and load/soak testing under real concurrency.
+- **Model Ops (MLOps):** Model checkpoint SHA-256 verification (`models/master_model/model_config.json`) and an automated CI fairness-regression gate (`scripts/check_fairness_gate.py`) are now implemented in-repo; still missing external artifact storage/versioning (S3 / Hugging Face / MLflow Registry) and live production data/prediction drift monitoring.
+
+### 2. Missing for Clinical / Medical-Device Grade
+- **Full-Scale Multi-Site Datasets:** Scale beyond `200`-image verified subsets (`ham10000`, `bcn20000`, `milk10k`) and `2,961` SCIN images to full, multi-GB, multi-hospital datasets with biopsy-confirmed ground truth and strict patient-level splits.
+- **Statistically Powered Skin-Tone Fairness:** Expand underrepresented groups (`FST_V_VI` is currently `n=52` in the 117-class SCIN test split) so performance-gap confidence intervals are narrow and clinically meaningful across all skin tones and lighting/camera devices.
+- **Clinically Acceptable Accuracy & Calibration:** Current 117-class SCIN performance (`Top-1: 13.83%`, `Top-5: 46.88%`, `Macro F1: 0.0426`) is research-level only — clinical triage requires far higher sensitivity (especially for malignant lesions) and rigorously calibrated uncertainty/abstention thresholds validated against external hospitals.
+- **Prospective Clinical Validation & Human-in-the-Loop:** Run multi-center prospective trials comparing model-assisted vs. unassisted dermatologists, with formal failure-mode analysis (FMEA) and clinician override workflows.
+- **Regulatory, Legal & Privacy Compliance:** Complete formal classification and clearance (e.g., FDA SaMD / De Novo / 510(k), EU MDR, or CDSCO in India), ISO 13485 quality management, ISO 14971 risk management, IEC 62304 software lifecycle documentation, plus HIPAA/GDPR/DPDP compliance for patient images (consent, encryption at rest with KMS, audit retention, and deletion workflows).

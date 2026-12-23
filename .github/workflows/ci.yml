@@ -19,6 +19,7 @@ jobs:
       - run: bandit -r backend ml -ll
       - run: bandit -r scripts -lll
       - run: pip-audit -r backend/requirements-render.txt || true
+      - run: python -m scripts.check_fairness_gate
       - run: pytest backend/tests -v
 
   docker-build:

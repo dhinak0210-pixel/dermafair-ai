@@ -13,5 +13,6 @@
   "test_macro_f1": 0.0426,
   "test_ece": 0.0632,
   "ood_energy_threshold_p95": -1.9347,
-  "model_size_mb": 27.58
+  "model_size_mb": 27.58,
+  "sha256": "e95e6a4f744df2edb6b820df61c5dadd0d4175a17ddd2bc1707f8f4fa58774e6"
 }

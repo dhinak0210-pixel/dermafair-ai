@@ -181,3 +181,9 @@ def test_metrics_endpoint_reports_counters():
     assert "dermafair_requests_total" in res.text
     assert "dermafair_inference_total" in res.text
     assert "dermafair_abstentions_total" in res.text
+
+
+def test_request_id_header_is_propagated():
+    res = client.get("/health", headers={"X-Request-ID": "trace-check-123"})
+    assert res.status_code == 200
+    assert res.headers.get("X-Request-ID") == "trace-check-123"

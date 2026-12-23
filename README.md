@@ -31,3 +31,9 @@
    ```bash
    docker compose up --build -d
    ```
+
+## Remaining Gaps (Enterprise Level 5 & Clinical-Grade)
+
+See [audit_reports/FINAL_VERIFICATION.md](audit_reports/FINAL_VERIFICATION.md#5-missing-for-enterprise-production-grade-level-5--clinical-grade) for the complete breakdown of what remains for:
+1. **Enterprise Production-Grade (Level 5):** Managed PostgreSQL + automated backups/PITR, higher-RAM autoscaling compute without cold starts (enabling live Grad-CAM), external error tracking & alerting (Sentry/PagerDuty/Slack), Redis-backed distributed rate limiting & admin MFA/session revocation, Playwright CI + staging/canary rollouts + load testing, and external S3/HF/MLflow model registry with live drift monitoring.
+2. **Clinical / Medical-Device Grade:** Multi-GB multi-hospital biopsy-confirmed datasets, statistically powered `FST_V_VI` fairness cohorts, clinically validated sensitivity/calibration, prospective multi-center trials + FMEA + clinician override workflows, and formal regulatory/privacy compliance (FDA SaMD / EU MDR / CDSCO, ISO 13485, ISO 14971, IEC 62304, HIPAA/GDPR/DPDP).
