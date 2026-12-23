@@ -103,8 +103,43 @@ def prepare_fitzpatrick17k(
     return df, classes
 
 
+def prepare_scin_multiclass(data_dir: Path, min_samples: int = 2, max_samples: int | None = None) -> tuple[pd.DataFrame, list[str]]:
+    from scripts.train_scin_fairness_gpu import SCIN_BASE, _download_one, _parse_top_label
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+    cases_p = data_dir / "scin_cases.csv"
+    labels_p = data_dir / "scin_labels.csv"
+    for name, p in [("dataset/scin_cases.csv", cases_p), ("dataset/scin_labels.csv", labels_p)]:
+        if not p.exists():
+            urllib.request.urlretrieve(f"{SCIN_BASE}/{name}", p)
+
+    df = pd.read_csv(cases_p).merge(pd.read_csv(labels_p), on="case_id", how="inner")
+    df["label"] = df["dermatologist_skin_condition_on_label_name"].apply(_parse_top_label)
+    df = df.dropna(subset=["label", "image_1_path"]).copy()
+    df = df[~df["label"].isin(["[]", "{}", "None", ""])].copy()
+    if max_samples:
+        df = df.head(max_samples).copy()
+
+    counts = df["label"].value_counts()
+    df = df[df["label"].isin(counts[counts >= min_samples].index)].reset_index(drop=True)
+
+    img_dir = data_dir / "images"
+    img_dir.mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        df["local_path"] = list(pool.map(_download_one, [(str(p), img_dir) for p in df["image_1_path"]]))
+
+    df = df.dropna(subset=["local_path"]).reset_index(drop=True)
+    counts = df["label"].value_counts()
+    df = df[df["label"].isin(counts[counts >= 2].index)].reset_index(drop=True)
+
+    classes = sorted(df["label"].unique().tolist())
+    df["label_idx"] = df["label"].map({c: i for i, c in enumerate(classes)})
+    return df, classes
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset", type=str, default="scin", choices=["scin", "fitzpatrick17k"])
     parser.add_argument("--arch", type=str, default="densenet121")
     parser.add_argument("--epochs", type=int, default=12)
     parser.add_argument("--batch-size", type=int, default=32)
@@ -114,10 +149,13 @@ def main() -> None:
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Running 114-class Fitzpatrick17k training on {device}")
+    print(f"Running 100+ class ({args.dataset}) training on {device}")
 
-    local_dir = Path(args.local_images_dir) if args.local_images_dir else None
-    df, classes = prepare_fitzpatrick17k(Path("datasets/raw/fitzpatrick17k"), max_samples=args.max_samples, local_images_dir=local_dir)
+    if args.dataset == "fitzpatrick17k" or args.local_images_dir:
+        local_dir = Path(args.local_images_dir) if args.local_images_dir else None
+        df, classes = prepare_fitzpatrick17k(Path("datasets/raw/fitzpatrick17k"), max_samples=args.max_samples, local_images_dir=local_dir)
+    else:
+        df, classes = prepare_scin_multiclass(Path("datasets/raw/scin"), min_samples=2, max_samples=args.max_samples)
     print(f"Verified {len(df)} readable images across {len(classes)} skin disease classes.")
 
     splitter = StratifiedShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
@@ -192,7 +230,7 @@ def main() -> None:
                 "master_model_name": "dermafair_master_114_v1",
                 "selected_architecture": args.arch,
                 "num_classes": len(classes),
-                "dataset": "fitzpatrick17k",
+                "dataset": args.dataset,
                 "test_accuracy": acc,
                 "ood_energy_threshold_p95": ood_thresh,
             },
