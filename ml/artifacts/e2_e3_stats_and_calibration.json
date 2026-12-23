@@ -1,0 +1,124 @@
+{
+  "eval_samples": 591,
+  "temperature_scaling": {
+    "optimal_T": 1.048,
+    "ece_before": 0.0581,
+    "ece_after": 0.0453
+  },
+  "multiseed_bootstrap_cis": {
+    "seed_42": {
+      "accuracy_ci95": [
+        0.1074,
+        0.1607
+      ],
+      "macro_f1_ci95": [
+        0.0262,
+        0.0576
+      ],
+      "balanced_acc_ci95": [
+        0.0324,
+        0.0718
+      ]
+    },
+    "seed_101": {
+      "accuracy_ci95": [
+        0.1108,
+        0.1675
+      ],
+      "macro_f1_ci95": [
+        0.027,
+        0.0597
+      ],
+      "balanced_acc_ci95": [
+        0.0328,
+        0.0716
+      ]
+    },
+    "seed_202": {
+      "accuracy_ci95": [
+        0.11,
+        0.165
+      ],
+      "macro_f1_ci95": [
+        0.0275,
+        0.0586
+      ],
+      "balanced_acc_ci95": [
+        0.0322,
+        0.0718
+      ]
+    }
+  },
+  "fisher_exact_FST_I_II_vs_V_VI": {
+    "FST_I_II_correct_total": [
+      38,
+      277
+    ],
+    "FST_V_VI_correct_total": [
+      6,
+      52
+    ],
+    "odds_ratio": 1.219,
+    "p_value": 0.825491
+  },
+  "mcnemar_raw_vs_temp_scaled_second_half": {
+    "n01": 0,
+    "n10": 0,
+    "statistic": 0.0,
+    "p_value": 1.0
+  },
+  "subgroup_fairness": {
+    "subgroups": {
+      "FST_III_IV": {
+        "sample_count": 248,
+        "accuracy": 0.1371,
+        "accuracy_ci_95": [
+          0.0998,
+          0.1855
+        ],
+        "precision_macro": 0.035,
+        "recall_macro": 0.0493,
+        "f1_macro": 0.0378,
+        "ece": 0.0616
+      },
+      "FST_I_II": {
+        "sample_count": 277,
+        "accuracy": 0.1372,
+        "accuracy_ci_95": [
+          0.1016,
+          0.1827
+        ],
+        "precision_macro": 0.0527,
+        "recall_macro": 0.0533,
+        "f1_macro": 0.0516,
+        "ece": 0.0653
+      },
+      "FST_V_VI": {
+        "sample_count": 52,
+        "accuracy": 0.1154,
+        "accuracy_ci_95": [
+          0.054,
+          0.2297
+        ],
+        "precision_macro": 0.0509,
+        "recall_macro": 0.055,
+        "f1_macro": 0.0476,
+        "ece": 0.0993
+      },
+      "UNANNOTATED": {
+        "sample_count": 14,
+        "accuracy": 0.2143,
+        "accuracy_ci_95": [
+          0.0757,
+          0.4759
+        ],
+        "precision_macro": 0.1222,
+        "recall_macro": 0.1167,
+        "f1_macro": 0.0933,
+        "ece": 0.1281
+      }
+    },
+    "max_min_recall_gap": 0.0674,
+    "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+  }
+}

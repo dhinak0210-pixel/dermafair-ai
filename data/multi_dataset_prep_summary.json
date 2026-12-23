@@ -1,42 +1,49 @@
 {
+  "scin": {
+    "dataset_id": "scin",
+    "deduped_count": 2954,
+    "duplicates_removed": 7,
+    "train_count": 2363,
+    "test_count": 591
+  },
+  "pad_ufes_20": {
+    "dataset_id": "pad_ufes_20",
+    "collection_id": 406,
+    "downloaded_verified": 500,
+    "duplicates_removed": 0,
+    "train_count": 401,
+    "test_count": 99,
+    "unique_lesions": 457,
+    "manifest": "data/pad_ufes_20_split_manifest.csv"
+  },
   "ham10000": {
     "dataset_id": "ham10000",
     "collection_id": 212,
-    "downloaded_verified": 200,
+    "downloaded_verified": 500,
     "duplicates_removed": 0,
-    "train_count": 160,
-    "test_count": 40,
-    "unique_lesions": 199,
+    "train_count": 401,
+    "test_count": 99,
+    "unique_lesions": 495,
     "manifest": "data/ham10000_split_manifest.csv"
   },
   "bcn20000": {
     "dataset_id": "bcn20000",
     "collection_id": 249,
-    "downloaded_verified": 200,
+    "downloaded_verified": 500,
     "duplicates_removed": 0,
-    "train_count": 160,
-    "test_count": 40,
-    "unique_lesions": 197,
+    "train_count": 401,
+    "test_count": 99,
+    "unique_lesions": 473,
     "manifest": "data/bcn20000_split_manifest.csv"
-  },
-  "pad_ufes_20": {
-    "dataset_id": "pad_ufes_20",
-    "collection_id": 406,
-    "downloaded_verified": 3,
-    "duplicates_removed": 0,
-    "train_count": 2,
-    "test_count": 1,
-    "unique_lesions": 3,
-    "manifest": "data/pad_ufes_20_split_manifest.csv"
   },
   "milk10k": {
     "dataset_id": "milk10k",
     "collection_id": 425,
-    "downloaded_verified": 200,
+    "downloaded_verified": 500,
     "duplicates_removed": 0,
-    "train_count": 161,
-    "test_count": 39,
-    "unique_lesions": 195,
+    "train_count": 399,
+    "test_count": 101,
+    "unique_lesions": 489,
     "manifest": "data/milk10k_split_manifest.csv"
   }
 }

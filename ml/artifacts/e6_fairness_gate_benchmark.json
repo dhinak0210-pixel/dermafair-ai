@@ -1,0 +1,12 @@
+{
+  "total_candidates": 40,
+  "tp_caught_regressions": 28,
+  "fp_false_alarms": 0,
+  "tn_passed_clean": 12,
+  "fn_missed_regressions": 0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0,
+  "fpr": 0.0,
+  "fnr": 0.0
+}

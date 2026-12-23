@@ -1,0 +1,136 @@
+{
+  "cross_dataset_shift": {
+    "ham10000": {
+      "samples_evaluated": 100,
+      "mean_confidence": 0.2681,
+      "mean_energy": -2.5995,
+      "p95_energy": -2.0963,
+      "abstain_rate_at_scin_p95": 0.01
+    },
+    "bcn20000": {
+      "samples_evaluated": 100,
+      "mean_confidence": 0.2631,
+      "mean_energy": -2.5892,
+      "p95_energy": -2.0591,
+      "abstain_rate_at_scin_p95": 0.03
+    },
+    "milk10k": {
+      "samples_evaluated": 100,
+      "mean_confidence": 0.2337,
+      "mean_energy": -2.6291,
+      "p95_energy": -1.963,
+      "abstain_rate_at_scin_p95": 0.03
+    }
+  },
+  "fst_risk_coverage_and_abstention": {
+    "FST_I_II": {
+      "n": 277,
+      "ood_abstain_rate_at_p95": 0.0397,
+      "risk_coverage_curve": [
+        {
+          "coverage": 1.0,
+          "n": 277,
+          "accuracy": 0.1372,
+          "risk": 0.8628
+        },
+        {
+          "coverage": 0.8,
+          "n": 221,
+          "accuracy": 0.1584,
+          "risk": 0.8416
+        },
+        {
+          "coverage": 0.6,
+          "n": 166,
+          "accuracy": 0.1747,
+          "risk": 0.8253
+        },
+        {
+          "coverage": 0.4,
+          "n": 110,
+          "accuracy": 0.1909,
+          "risk": 0.8091
+        }
+      ]
+    },
+    "FST_III_IV": {
+      "n": 248,
+      "ood_abstain_rate_at_p95": 0.0605,
+      "risk_coverage_curve": [
+        {
+          "coverage": 1.0,
+          "n": 248,
+          "accuracy": 0.1371,
+          "risk": 0.8629
+        },
+        {
+          "coverage": 0.8,
+          "n": 198,
+          "accuracy": 0.1515,
+          "risk": 0.8485
+        },
+        {
+          "coverage": 0.6,
+          "n": 148,
+          "accuracy": 0.1824,
+          "risk": 0.8176
+        },
+        {
+          "coverage": 0.4,
+          "n": 99,
+          "accuracy": 0.1919,
+          "risk": 0.8081
+        }
+      ]
+    },
+    "FST_V_VI": {
+      "n": 52,
+      "ood_abstain_rate_at_p95": 0.0577,
+      "risk_coverage_curve": [
+        {
+          "coverage": 1.0,
+          "n": 52,
+          "accuracy": 0.1154,
+          "risk": 0.8846
+        },
+        {
+          "coverage": 0.8,
+          "n": 41,
+          "accuracy": 0.1463,
+          "risk": 0.8537
+        },
+        {
+          "coverage": 0.6,
+          "n": 31,
+          "accuracy": 0.1935,
+          "risk": 0.8065
+        },
+        {
+          "coverage": 0.4,
+          "n": 20,
+          "accuracy": 0.25,
+          "risk": 0.75
+        }
+      ]
+    }
+  },
+  "non_skin_ood_stress": {
+    "flat_beige": {
+      "quality_ok": false,
+      "warnings": [
+        "Image has near-zero texture or uniform flat regions (likely synthetic or non-photographic).",
+        "Image appears blurry (low Laplacian variance)."
+      ]
+    },
+    "gaussian_noise": {
+      "quality_ok": true,
+      "warnings": []
+    },
+    "checkerboard": {
+      "quality_ok": false,
+      "warnings": [
+        "Image is very dark; lighting may affect predictions."
+      ]
+    }
+  }
+}
