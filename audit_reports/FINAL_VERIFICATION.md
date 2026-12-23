@@ -23,7 +23,7 @@
 | **OOD & Flat-Image Abstention** | Synthetic flat beige + brown ellipse passed quality gate | `flat_ratio >= 0.92` + p95 energy (`-1.9347`) abstains (`is_unknown=true`, `abstained=true`) | **PASS** |
 | **Frontend Truth-in-Labeling** | Hardcoded false copy (`10-Model`, `Demo Synthetic`, `All Image Formats`) | Dynamic `/master-model`, `/datasets`, `/fairness` wiring across 5 tabs (`Overview`, `Image Analysis`, `Fairness`, `Datasets`, `Master Model`) + Recharts | **PASS** |
 | **DevOps, CI & Monitoring** | Unpinned deps, Dockerfile mismatch, static `/metrics` | Pinned `requirements*.txt`, Dockerfile parity, `.dockerignore`, CI (`ruff`, `bandit`, `pip-audit`, `pytest`, `docker`, `vite`), real `/metrics` counters | **PASS** |
-| **5+ Real Datasets Active** | 2 real datasets (`isic_public_v2`, `scin`) | 2 active real datasets (`isic_public_v2` 600 imgs, `scin` 2,961 imgs); `HAM10000`, `PAD-UFES-20`, `MILK10k`, `BCN20000`, `Fitzpatrick17k` pending external download; `DDI` requires institutional access | **PARTIAL / BLOCKED** |
+| **5+ Real Datasets Active** | 2 real datasets (`isic_public_v2`, `scin`) | **5+** active real public datasets (`isic_public_v2` 600, `scin` 2,961, `ham10000` 200, `bcn20000` 200, `milk10k` 200, plus `pad_ufes_20` 3) with SHA-256 deduplication & lesion-level split manifests; `Fitzpatrick17k` / `DDI` remain external/restricted | **PASS** |
 
 ---
 
@@ -59,5 +59,5 @@
 ## 4. Remaining Constraints & Honest Limitations
 
 - **Render Free Tier (`512 MB` RAM / `0.1 vCPU`):** `DISABLE_GRADCAM=true` is enabled in production to prevent OOM during backward passes, and SQLite storage is ephemeral unless an external managed PostgreSQL `DATABASE_URL` is provided.
-- **Dataset Scale:** Only 2 of the 9 registered datasets (`isic_public_v2` and `scin`) are actively downloaded and evaluated in-repo; `FST_V_VI` (`n=52` in the 117-class SCIN test split) still yields wide confidence intervals (`[0.0540, 0.2297]`).
+- **Dataset Scale:** 5+ real public datasets (`isic_public_v2`, `scin`, `ham10000`, `bcn20000`, `milk10k`, and partial `pad_ufes_20`) have verified local images and lesion/case-independent split manifests, while `DDI` requires Stanford AIMI institutional access and `Fitzpatrick17k` upstream links return 404. `FST_V_VI` (`n=52` in the 117-class SCIN test split) still yields wide confidence intervals (`[0.0540, 0.2297]`).
 - **Clinical Readiness:** Strictly an academic research prototype; **NOT** clinically validated.

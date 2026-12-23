@@ -1,0 +1,4 @@
+isic_id,dataset_id,collection_id,lesion_id,patient_id,diagnosis_1,diagnosis_3,skin_tone,image_type,license,sha256,split
+ISIC_1133607,pad_ufes_20,406,IL_2582023,IP_4975804,Benign,Seborrheic keratosis,UNANNOTATED,clinical: close-up,CC-BY,927533ccb5559481c3b0f097340947618b76c429a3218a8f0b0ec4b5318a9b2a,train
+ISIC_0369227,pad_ufes_20,406,IL_0565901,IP_9785791,Indeterminate,Solar or actinic keratosis,UNANNOTATED,clinical: close-up,CC-BY,8f5d0c94b9823bb55f37e52a1e0d4cdb8987c50e1e6575dc57ee471ca233866d,test
+ISIC_8979088,pad_ufes_20,406,IL_5757526,IP_7081116,Indeterminate,Solar or actinic keratosis,UNANNOTATED,clinical: close-up,CC-BY,b47f0f23420d696de156faa6f7d76dfd8865c7d6ec7d2fbe069b4fcdbeb66ff7,train

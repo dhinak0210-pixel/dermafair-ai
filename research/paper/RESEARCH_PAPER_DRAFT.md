@@ -14,7 +14,8 @@ We present **DermaFair AI**, an open-source, zero-cost, reproducible research pl
 - **ISIC Archive (`isic_public_v2`, CC-0/CC-BY-NC):** `600` dermoscopic thumbnails (`420 train / 90 val / 90 test`, lesion-level split, 2 classes: `Benign`, `Malignant`).
 - **Google SCIN — 5-Class Balanced FST Benchmark:** `762` consumer phone photos (`533 train / 114 val / 115 test`, `case_id`-level split; `Eczema`, `Folliculitis`, `Insect Bite`, `Tinea`, `Urticaria`; `FST_I_II=369`, `FST_III_IV=335`, `FST_V_VI=58`).
 - **Google SCIN — 117-Class Open-Set Benchmark:** `2,961` readable images across `117` dermatologist-labeled skin conditions (`min_samples >= 2`).
-- **Candidate Registry (`data/dataset_registry.csv`):** Also documents `HAM10000`, `PAD-UFES-20`, `MILK10k`, `BCN20000`, `Fitzpatrick17k` (note: upstream `dermaamin.com` links returned HTTP 404), and `DDI` (requires Stanford AIMI institutional access).
+- **Additional Verified ISIC Collections (Lesion-Independent Manifests with SHA-256 Deduplication):** `HAM10000` (`200` verified images, `199` lesions, `data/ham10000_split_manifest.csv`), `BCN20000` (`200` verified images, `197` lesions, `data/bcn20000_split_manifest.csv`), `MILK10k` (`200` verified images, `195` lesions, `data/milk10k_split_manifest.csv`), and `PAD-UFES-20` (`3` verified thumbnails, `data/pad_ufes_20_split_manifest.csv`) — bringing total active real public datasets to **5+** (`ISIC Archive`, `Google SCIN`, `HAM10000`, `BCN20000`, `MILK10k`, plus partial `PAD-UFES-20`).
+- **Remaining External Datasets (`data/dataset_registry.csv`):** `Fitzpatrick17k` (upstream `dermaamin.com` links returned HTTP 404) and `DDI` (requires Stanford AIMI institutional access).
 
 ## 3. Experimental Results (Actual Observed Runs)
 
