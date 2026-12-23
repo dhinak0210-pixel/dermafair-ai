@@ -1,19 +1,11 @@
 {
-  "master_model_name": "dermafair_master_isic_v1",
+  "master_model_name": "dermafair_master_114_v1",
   "selected_architecture": "densenet121",
-  "stage": "pretrained_finetuned_isic_public",
-  "dataset": "isic_public_v2 (real CC-0/CC-BY-NC)",
-  "is_synthetic": false,
-  "img_size": 224,
-  "classes": [
-    "Benign",
-    "Malignant"
-  ],
-  "test_samples": 15,
-  "test_accuracy": 0.8667,
-  "test_balanced_accuracy": 0.85,
-  "test_macro_f1": 0.85,
-  "test_roc_auc": 0.92,
-  "test_ece": 0.101,
-  "model_size_mb": 27.11
+  "num_classes": 117,
+  "dataset": "scin",
+  "test_accuracy": 0.1383,
+  "test_top5_accuracy": 0.4688,
+  "ood_energy_threshold_p95": -1.9347,
+  "model_size_mb": 27.58,
+  "test_macro_f1": 0.4688
 }
