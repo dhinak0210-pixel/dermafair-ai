@@ -1,0 +1,112 @@
+{
+  "real_multiseed_checkpoints_evaluated": 12,
+  "real_checkpoint_results": [
+    {
+      "config": "densenet121_ce_s42",
+      "passed": true,
+      "reasons": []
+    },
+    {
+      "config": "densenet121_ce_s101",
+      "passed": true,
+      "reasons": []
+    },
+    {
+      "config": "densenet121_ce_s202",
+      "passed": true,
+      "reasons": []
+    },
+    {
+      "config": "dinov2_vits14_ce_s42",
+      "passed": false,
+      "reasons": [
+        "max_min_recall_gap=0.4691>0.3"
+      ]
+    },
+    {
+      "config": "dinov2_vits14_ce_s101",
+      "passed": false,
+      "reasons": [
+        "max_min_recall_gap=0.4845>0.3"
+      ]
+    },
+    {
+      "config": "dinov2_vits14_ce_s202",
+      "passed": false,
+      "reasons": [
+        "max_min_recall_gap=0.4963>0.3"
+      ]
+    },
+    {
+      "config": "dinov2_vits14_focal_s42",
+      "passed": false,
+      "reasons": [
+        "max_min_recall_gap=0.4745>0.3"
+      ]
+    },
+    {
+      "config": "dinov2_vits14_focal_s101",
+      "passed": false,
+      "reasons": [
+        "max_min_recall_gap=0.4876>0.3"
+      ]
+    },
+    {
+      "config": "dinov2_vits14_focal_s202",
+      "passed": false,
+      "reasons": [
+        "max_min_recall_gap=0.4817>0.3"
+      ]
+    },
+    {
+      "config": "dinov2_vits14_group_dro_s42",
+      "passed": true,
+      "reasons": []
+    },
+    {
+      "config": "dinov2_vits14_group_dro_s101",
+      "passed": true,
+      "reasons": []
+    },
+    {
+      "config": "dinov2_vits14_group_dro_s202",
+      "passed": true,
+      "reasons": []
+    }
+  ],
+  "borderline_noisy_gate_overall": {
+    "total_trials": 1000,
+    "precision": 0.8359,
+    "recall": 0.968,
+    "f1": 0.8971,
+    "fpr": 0.19,
+    "fnr": 0.032
+  },
+  "false_alarm_rate_vs_sample_size_n": {
+    "20": {
+      "false_alarm_rate_fpr": 0.38,
+      "recall_tpr": 0.89,
+      "precision": 0.7008
+    },
+    "50": {
+      "false_alarm_rate_fpr": 0.3,
+      "recall_tpr": 0.95,
+      "precision": 0.76
+    },
+    "100": {
+      "false_alarm_rate_fpr": 0.16,
+      "recall_tpr": 1.0,
+      "precision": 0.8621
+    },
+    "200": {
+      "false_alarm_rate_fpr": 0.1,
+      "recall_tpr": 1.0,
+      "precision": 0.9091
+    },
+    "500": {
+      "false_alarm_rate_fpr": 0.01,
+      "recall_tpr": 1.0,
+      "precision": 0.9901
+    }
+  }
+}
