@@ -187,3 +187,33 @@ def test_request_id_header_is_propagated():
     res = client.get("/health", headers={"X-Request-ID": "trace-check-123"})
     assert res.status_code == 200
     assert res.headers.get("X-Request-ID") == "trace-check-123"
+
+
+def test_multimodal_ensemble_components():
+    import numpy as np
+    import pandas as pd
+    import torch
+
+    from ml.models.multimodal_ensemble import (
+        ModelEMA,
+        MultimodalFusionHead,
+        encode_scin_metadata,
+        mixup_batch,
+        soft_vote_ensemble,
+    )
+
+    df = pd.DataFrame([{"textures_raised_or_bumpy": "YES", "sex_at_birth": "FEMALE", "age_group": "AGE_30_TO_39"}])
+    meta, vocab = encode_scin_metadata(df)
+    assert meta.shape[0] == 1 and meta.shape[1] > 20 and "sex_at_birth" in vocab
+
+    head = MultimodalFusionHead(img_dim=16, meta_dim=meta.shape[1], num_classes=5)
+    ema = ModelEMA(head)
+    ema.update(head)
+    out = head(torch.randn(2, 16), torch.randn(2, meta.shape[1]))
+    assert out.shape == (2, 5)
+
+    mx, my = mixup_batch(torch.randn(4, 16), torch.tensor([0, 1, 2, 3]), num_classes=5, alpha=0.2)
+    assert mx.shape == (4, 16) and my.shape == (4, 5)
+
+    ens = soft_vote_ensemble([np.array([[0.8, 0.2]]), np.array([[0.4, 0.6]])], weights=[0.5, 0.5])
+    assert np.allclose(ens, np.array([[0.6, 0.4]]))

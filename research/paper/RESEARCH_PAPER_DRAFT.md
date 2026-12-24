@@ -65,6 +65,14 @@ We present **DermaFair AI**, an open-source, zero-cost, reproducible research pl
   - `dinov2_vits14 + FocalLoss`: Acc `0.4382 ± 0.0133`, Macro F1 `0.3199 ± 0.0131`, Raw ECE `0.0417 ± 0.0137`, `max_min_recall_gap = 0.4813 ± 0.0054`.
   - `dinov2_vits14 + GroupDRO`: Acc `0.4153 ± 0.0119`, Macro F1 `0.2995 ± 0.0112`, Temp-Scaled ECE `0.0453 ± 0.0078`, **slashed `max_min_recall_gap` by `64.7%` to `0.1707 ± 0.0261`**.
 
+### 3.6 Multimodal Metadata Fusion, 4-View TTA, EMA, Mixup & 3-Model Soft-Voting Ensemble (`ml/artifacts/multimodal_tta_ensemble_report.json`)
+- Evaluated across 3 independent seeds (`42, 101, 202`) on SCIN Top-5 (`n_train=912, n_test=248`, `meta_dim=40` excluding skin-tone/race columns):
+  - `dinov2_vits14` Image-Only + TTA + EMA + Mixup: Acc `0.4395 ± 0.0114`, Bal Acc `0.2997 ± 0.0084`, Macro F1 `0.2938 ± 0.0101`, ECE `0.0630 ± 0.0105`, `max_min_recall_gap = 0.2307 ± 0.1033`.
+  - `dinov2_vits14` **Multimodal** + TTA + EMA: Acc **`0.4717 ± 0.0114`** (`+3.22%`), Bal Acc **`0.3402 ± 0.0144`**, Macro F1 **`0.3364 ± 0.0172`**.
+  - **3-Model Image Ensemble** (`dinov2_vits14 + convnext_tiny + densenet121`) + TTA + EMA + Temp Scaling: Acc `0.4637 ± 0.0033`, `max_min_recall_gap = 0.1502 ± 0.0090`.
+  - **3-Model Multimodal Ensemble** + TTA + EMA + Temp Scaling: Acc **`0.4906 ± 0.0083`** (`McNemar p = 0.0223` vs. single image-only), Bal Acc **`0.3496 ± 0.0089`**, Macro F1 **`0.3537 ± 0.0089`**, **`max_min_recall_gap = 0.1486 ± 0.0546`**.
+- **Full-Scale GPU Pipeline (`scripts/train_full_scale_gpu.py`):** Implemented for Colab T4/A100 GPU execution at `384x384` resolution with `RandAugment`, `Mixup`, `ModelEMA`, `4-view TTA`, `MultimodalFusionHead`, and partial fine-tuning (`--unfreeze-blocks 4` on `dinov2_vitb14`, `convnext_small`, `densenet121` with FP16 AMP) across full `HAM10000` (`10,015`), `BCN20000` (`18,946`), `PAD-UFES-20` (`2,298`), and all-3-view `SCIN`.
+
 ## 4. Limitations & Future Work
 - `FST_V_VI` remains underrepresented in SCIN (`52/593` in the 117-class test split; `11/115` in the 5-class benchmark), yielding wider Wilson confidence intervals and higher ECE (`0.0993`).
 - Long-tail 117-class classification (`13.83%` top-1, `46.88%` top-5, `0.0426` macro F1) requires larger multi-source datasets (full `HAM10000` + `BCN20000` + `PAD-UFES-20` + `DDI`) and long-tail loss weighting.
