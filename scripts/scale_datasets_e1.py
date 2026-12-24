@@ -140,10 +140,14 @@ def scale_collection(ds_id: str, cfg: dict, target_override: int | None, seen_ha
 def dedup_scin_manifest(seen_hashes: set[str]) -> dict:
     scin_csv = Path("data/scin_split_manifest.csv")
     img_dir = Path("datasets/raw/scin/images")
+    cases_p = Path("datasets/raw/scin/scin_cases.csv")
     if not scin_csv.exists():
         return {"status": "missing"}
+    if not cases_p.exists():
+        cases_p.parent.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve("https://storage.googleapis.com/dx-scin-public-data/dataset/scin_cases.csv", cases_p)  # nosec B310
     df = pd.read_csv(scin_csv)
-    cases = pd.read_csv("datasets/raw/scin/scin_cases.csv")[["case_id", "image_1_path"]]
+    cases = pd.read_csv(cases_p)[["case_id", "image_1_path"]]
     merged = df.merge(cases, on="case_id", how="left")
     hashes = []
     dups = 0

@@ -147,7 +147,7 @@ def train_full_model(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--img-size", type=int, default=384)
+    parser.add_argument("--img-size", type=int, default=392)
     parser.add_argument("--epochs", type=int, default=12)
     parser.add_argument("--unfreeze-blocks", type=int, default=4)
     parser.add_argument("--check-only", action="store_true", help="Verify GPU, backbones, and 384x384 transforms without running full training")
@@ -175,10 +175,17 @@ def main() -> None:
     from ml.fairness.metrics import compute_subgroup_fairness, expected_calibration_error
     from ml.models.multimodal_ensemble import encode_scin_metadata
     from scripts.run_multiseed_mitigations import fit_temperature
-    from scripts.train_scin_fairness_gpu import _download_one, _map_fst, _parse_top_label
+    from scripts.train_scin_fairness_gpu import SCIN_BASE, _download_one, _map_fst, _parse_top_label
 
     print(f"Running full-scale GPU training on {torch.cuda.get_device_name(0)} at {args.img_size}x{args.img_size}...")
     data_dir = Path("datasets/raw/scin")
+    data_dir.mkdir(parents=True, exist_ok=True)
+    for fname in ("scin_cases.csv", "scin_labels.csv"):
+        p = data_dir / fname
+        if not p.exists():
+            import urllib.request
+
+            urllib.request.urlretrieve(f"{SCIN_BASE}/dataset/{fname}", p)  # nosec B310
     cases = pd.read_csv(data_dir / "scin_cases.csv")
     labels = pd.read_csv(data_dir / "scin_labels.csv")
     df = cases.merge(labels, on="case_id", how="inner")
