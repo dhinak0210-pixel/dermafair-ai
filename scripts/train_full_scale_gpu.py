@@ -7,6 +7,7 @@
 
 import argparse
 import json
+from pathlib import Path
 
 import torch
 import torch.nn.functional as F
@@ -167,8 +168,96 @@ def main() -> None:
         return
 
     # Full GPU ensemble training entry point when executed on Colab T4/A100
+    import numpy as np
+    import pandas as pd
+    from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
+
+    from ml.fairness.metrics import compute_subgroup_fairness, expected_calibration_error
+    from ml.models.multimodal_ensemble import encode_scin_metadata
+    from scripts.run_multiseed_mitigations import fit_temperature
+    from scripts.train_scin_fairness_gpu import _download_one, _map_fst, _parse_top_label
+
     print(f"Running full-scale GPU training on {torch.cuda.get_device_name(0)} at {args.img_size}x{args.img_size}...")
-    _ = soft_vote_ensemble
+    data_dir = Path("datasets/raw/scin")
+    cases = pd.read_csv(data_dir / "scin_cases.csv")
+    labels = pd.read_csv(data_dir / "scin_labels.csv")
+    df = cases.merge(labels, on="case_id", how="inner")
+    df["label"] = df["dermatologist_skin_condition_on_label_name"].apply(_parse_top_label)
+    top5 = ["Eczema", "Allergic Contact Dermatitis", "Urticaria", "Insect Bite", "Folliculitis"]
+    df = df[df["label"].isin(top5)].copy()
+    fst_raw = df.get("dermatologist_fitzpatrick_skin_type_label_1").fillna(df.get("fitzpatrick_skin_type", "UNANNOTATED"))
+    df["skin_tone"] = fst_raw.apply(_map_fst)
+
+    # Expand all 3 image views per case (image_1_path, image_2_path, image_3_path)
+    img_dir = data_dir / "images"
+    img_dir.mkdir(parents=True, exist_ok=True)
+    expanded_rows = []
+    for _, row in df.iterrows():
+        for col in ("image_1_path", "image_2_path", "image_3_path"):
+            p = row.get(col)
+            if pd.notna(p) and str(p).strip():
+                r_copy = row.to_dict()
+                r_copy["view_path"] = str(p)
+                expanded_rows.append(r_copy)
+    vdf = pd.DataFrame(expanded_rows)
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    missing_paths = [p for p in vdf["view_path"].unique() if not (img_dir / Path(str(p)).name).exists()]
+    if missing_paths:
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            list(pool.map(_download_one, [(str(p), img_dir) for p in missing_paths]))
+    vdf["local_path"] = vdf["view_path"].apply(lambda p: str(img_dir / Path(str(p)).name))
+    vdf = vdf[vdf["local_path"].apply(lambda p: Path(p).exists())].reset_index(drop=True)
+
+    cls_to_idx = {c: i for i, c in enumerate(top5)}
+    vdf["y"] = vdf["label"].map(cls_to_idx)
+    # Case-level split (preventing view leakage across train/test)
+    unique_cases = vdf["case_id"].unique()
+    rng = np.random.default_rng(42)
+    te_cases = set(unique_cases[rng.random(len(unique_cases)) < 0.20])
+    df_tr = vdf[~vdf["case_id"].isin(te_cases)].reset_index(drop=True)
+    df_te = vdf[vdf["case_id"].isin(te_cases)].reset_index(drop=True)
+
+    m_tr_np, vocab = encode_scin_metadata(df_tr, cat_vocab=None)
+    m_te_np, _ = encode_scin_metadata(df_te, cat_vocab=vocab)
+    tf_tr, tf_val = build_transforms(args.img_size)
+    tr_ds = MultimodalImageDataset(df_tr["local_path"].tolist(), torch.tensor(m_tr_np), torch.tensor(df_tr["y"].values, dtype=torch.long), tf_tr)
+    te_ds = MultimodalImageDataset(df_te["local_path"].tolist(), torch.tensor(m_te_np), torch.tensor(df_te["y"].values, dtype=torch.long), tf_val)
+    tr_loader = DataLoader(tr_ds, batch_size=24, shuffle=True, num_workers=2, pin_memory=True)
+    te_loader = DataLoader(te_ds, batch_size=24, shuffle=False, num_workers=2, pin_memory=True)
+
+    y_te = df_te["y"].values
+    g_te = df_te["skin_tone"].tolist()
+    model_probs = []
+    per_model = {}
+    out_dir = Path("ml/artifacts/full_scale_gpu")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    for bb_name in ("dinov2_vitb14", "convnext_small", "densenet121"):
+        res = train_full_model(bb_name, tr_loader, te_loader, m_tr_np.shape[1], len(top5), epochs=args.epochs, unfreeze_blocks=args.unfreeze_blocks, device=device)
+        torch.save(res["ema_state"], out_dir / f"{bb_name}_multimodal_ema.pt")
+        model_probs.append(res["probs"])
+        per_model[bb_name] = res["val_accuracy_tta"]
+        print(f"Finished {bb_name}: TTA Acc = {res['val_accuracy_tta']}", flush=True)
+
+    ens_probs = soft_vote_ensemble(model_probs, weights=[0.45, 0.35, 0.20])
+    temp = fit_temperature(np.log(np.clip(ens_probs[: len(ens_probs) // 2], 1e-8, 1.0)), y_te[: len(y_te) // 2])
+    ens_preds = ens_probs.argmax(axis=1)
+    report = {
+        "n_train_views": len(df_tr),
+        "n_test_views": len(df_te),
+        "img_size": args.img_size,
+        "per_model_tta_acc": per_model,
+        "ensemble_accuracy": round(float(accuracy_score(y_te, ens_preds)), 4),
+        "ensemble_balanced_accuracy": round(float(balanced_accuracy_score(y_te, ens_preds)), 4),
+        "ensemble_macro_f1": round(float(f1_score(y_te, ens_preds, average="macro", zero_division=0)), 4),
+        "ensemble_ece": round(expected_calibration_error(ens_probs, y_te), 4),
+        "optimal_T": temp,
+        "fairness": compute_subgroup_fairness(y_te, ens_preds, ens_probs, g_te),
+    }
+    Path("ml/artifacts/full_scale_gpu_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
