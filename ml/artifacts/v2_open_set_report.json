@@ -1,0 +1,76 @@
+{
+  "backbone": "dinov2_vits14 (local cached; google/derm-foundation awaits gated HF terms)",
+  "embedding_dim": 384,
+  "faiss_total_indexed": 1352,
+  "id_3seed_group_dro": [
+    {
+      "seed": 42,
+      "optimal_T": 1.6833,
+      "accuracy": 0.26,
+      "balanced_accuracy": 0.1562,
+      "macro_f1": 0.1483,
+      "ece": 0.0977,
+      "max_min_recall_gap": 0.1515
+    },
+    {
+      "seed": 101,
+      "optimal_T": 1.6747,
+      "accuracy": 0.2533,
+      "balanced_accuracy": 0.1555,
+      "macro_f1": 0.1433,
+      "ece": 0.0836,
+      "max_min_recall_gap": 0.1561
+    },
+    {
+      "seed": 202,
+      "optimal_T": 1.7908,
+      "accuracy": 0.2467,
+      "balanced_accuracy": 0.162,
+      "macro_f1": 0.142,
+      "ece": 0.0574,
+      "max_min_recall_gap": 0.2126
+    }
+  ],
+  "rare_fewshot_faiss": {
+    "rare_classes": 65,
+    "queries": 87,
+    "top1_recall": 0.0115,
+    "top5_recall": 0.046
+  },
+  "near_ood_mars": {
+    "n": 322,
+    "auroc": 0.4648,
+    "fpr95": 0.9472
+  },
+  "far_ood_mars": {
+    "cifar100": {
+      "n": 500,
+      "auroc": 1.0,
+      "fpr95": 0.0
+    },
+    "gaussian_noise": {
+      "n": 100,
+      "auroc": 1.0,
+      "fpr95": 0.0
+    },
+    "blank_flat": {
+      "n": 100,
+      "auroc": 1.0,
+      "fpr95": 0.0
+    }
+  },
+  "mondrian_thresholds": {
+    "FST_I_II": 378.251,
+    "FST_III_IV": 383.8517,
+    "FST_V_VI": 395.1284
+  },
+  "ood_fairness": {
+    "far_by_group": {
+      "FST_I_II": 0.3385,
+      "FST_III_IV": 0.2295,
+      "FST_V_VI": 0.6154
+    },
+    "delta_ood": 0.2769
+  },
+  "eval_duration_s": 199.15
+}

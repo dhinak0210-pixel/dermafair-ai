@@ -59,8 +59,14 @@ class MaRSDetector:
 
         self.mean_r = np.mean(r_val, axis=0, keepdims=True)
         centered = r_val - self.mean_r
-        cov = np.cov(centered, rowvar=False) + self.shrinkage * np.eye(self.in_dim, dtype=np.float64)
-        self.cov_inv = np.linalg.pinv(cov)
+        try:
+            from sklearn.covariance import LedoitWolf
+
+            lw = LedoitWolf(assume_centered=True).fit(centered)
+            self.cov_inv = np.linalg.pinv(lw.covariance_ + self.shrinkage * np.eye(self.in_dim, dtype=np.float64))
+        except Exception:
+            cov = np.cov(centered, rowvar=False) + max(self.shrinkage, 0.25) * np.eye(self.in_dim, dtype=np.float64)
+            self.cov_inv = np.linalg.pinv(cov)
 
     def score(self, x: np.ndarray) -> np.ndarray:
         """Compute S_MaRS(x) = r(x)^T Sigma^-1 r(x). Higher = more likely unknown disease."""
