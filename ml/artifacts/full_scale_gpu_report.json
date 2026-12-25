@@ -1,0 +1,60 @@
+{
+  "hardware": "Google Colab Tesla T4 (15360 MiB, CUDA 13.0)",
+  "n_train_views": 1948,
+  "n_test_views": 527,
+  "img_size": 392,
+  "epochs": 12,
+  "unfreeze_blocks": 4,
+  "per_model_tta_acc": {
+    "dinov2_vitb14": 0.5256,
+    "convnext_small": 0.4326,
+    "densenet121": 0.4459
+  },
+  "ensemble_accuracy": 0.5009,
+  "ensemble_balanced_accuracy": 0.3678,
+  "ensemble_macro_f1": 0.3723,
+  "ensemble_ece": 0.0607,
+  "optimal_T": 1.1667,
+  "fairness": {
+    "subgroups": {
+      "FST_III_IV": {
+        "sample_count": 213,
+        "accuracy": 0.4836,
+        "accuracy_ci_95": [0.4173, 0.5504],
+        "precision_macro": 0.4252,
+        "recall_macro": 0.378,
+        "f1_macro": 0.3816,
+        "ece": 0.065
+      },
+      "FST_I_II": {
+        "sample_count": 267,
+        "accuracy": 0.4869,
+        "accuracy_ci_95": [0.4275, 0.5466],
+        "precision_macro": 0.373,
+        "recall_macro": 0.3377,
+        "f1_macro": 0.3394,
+        "ece": 0.0648
+      },
+      "FST_V_VI": {
+        "sample_count": 32,
+        "accuracy": 0.75,
+        "accuracy_ci_95": [0.5789, 0.8675],
+        "precision_macro": 0.5364,
+        "recall_macro": 0.4732,
+        "f1_macro": 0.4779,
+        "ece": 0.2034
+      },
+      "UNANNOTATED": {
+        "sample_count": 15,
+        "accuracy": 0.4667,
+        "accuracy_ci_95": [0.2481, 0.6988],
+        "precision_macro": 0.3155,
+        "recall_macro": 0.4815,
+        "f1_macro": 0.3485,
+        "ece": 0.2211
+      }
+    },
+    "max_min_recall_gap": 0.1438,
+    "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+  }
+}

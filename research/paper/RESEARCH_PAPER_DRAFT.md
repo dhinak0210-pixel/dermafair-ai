@@ -71,7 +71,10 @@ We present **DermaFair AI**, an open-source, zero-cost, reproducible research pl
   - `dinov2_vits14` **Multimodal** + TTA + EMA: Acc **`0.4717 ± 0.0114`** (`+3.22%`), Bal Acc **`0.3402 ± 0.0144`**, Macro F1 **`0.3364 ± 0.0172`**.
   - **3-Model Image Ensemble** (`dinov2_vits14 + convnext_tiny + densenet121`) + TTA + EMA + Temp Scaling: Acc `0.4637 ± 0.0033`, `max_min_recall_gap = 0.1502 ± 0.0090`.
   - **3-Model Multimodal Ensemble** + TTA + EMA + Temp Scaling: Acc **`0.4906 ± 0.0083`** (`McNemar p = 0.0223` vs. single image-only), Bal Acc **`0.3496 ± 0.0089`**, Macro F1 **`0.3537 ± 0.0089`**, **`max_min_recall_gap = 0.1486 ± 0.0546`**.
-- **Full-Scale GPU Pipeline (`scripts/train_full_scale_gpu.py`):** Implemented for Colab T4/A100 GPU execution at `384x384` resolution with `RandAugment`, `Mixup`, `ModelEMA`, `4-view TTA`, `MultimodalFusionHead`, and partial fine-tuning (`--unfreeze-blocks 4` on `dinov2_vitb14`, `convnext_small`, `densenet121` with FP16 AMP) across full `HAM10000` (`10,015`), `BCN20000` (`18,946`), `PAD-UFES-20` (`2,298`), and all-3-view `SCIN`.
+- **Full-Scale GPU Pipeline (`scripts/train_full_scale_gpu.py`, executed on Google Colab Tesla T4 at `392x392`, `12` epochs, `--unfreeze-blocks 4`, all-3-view SCIN `n_train=1,948` / `n_test=527`):**
+  - Individual Multimodal + EMA + 4-View TTA Accuracies: **`dinov2_vitb14 = 52.56%`** (`0.5256`), `densenet121 = 44.59%`, `convnext_small = 43.26%`.
+  - **3-Model Multimodal Soft-Voting Ensemble + Temp Scaling (`T=1.1667`):** Accuracy **`50.09%`** (`0.5009`), Balanced Accuracy **`36.78%`**, Macro F1 **`37.23%`**, ECE **`0.0607`**.
+  - **3-FST Subgroup Fairness:** `FST_I_II` (`n=267`, acc `48.69%`, ECE `0.0648`), `FST_III_IV` (`n=213`, acc `48.36%`, ECE `0.0650`), `FST_V_VI` (`n=32`, acc `75.00%`, ECE `0.2034`), `UNANNOTATED` (`n=15`, acc `46.67%`); **`max_min_recall_gap = 0.1438`**.
 
 ## 4. Limitations & Future Work
 - `FST_V_VI` remains underrepresented in SCIN (`52/593` in the 117-class test split; `11/115` in the 5-class benchmark), yielding wider Wilson confidence intervals and higher ECE (`0.0993`).
