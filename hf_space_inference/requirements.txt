@@ -1,0 +1,10 @@
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+python-multipart==0.0.37
+numpy==2.5.4
+pillow==13.0.0
+opencv-python-headless==5.1.0.95
+faiss-cpu
+torch==2.14.1
+open_clip_torch
+huggingface_hub

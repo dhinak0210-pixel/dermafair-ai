@@ -10,7 +10,10 @@ from backend.core.metrics import metrics_store
 from backend.core.rate_limit import predict_rate_limiter
 from backend.database.models import PredictionLog, ResearchReference
 from backend.database.session import get_db
+from backend.services.medical_info import lookup_medical_info
+from backend.services.review_queue import enqueue_opt_in_review
 from ml.inference.predictor import DISCLAIMER, run_inference
+from ml.triage.severity import assess_visual_severity
 
 router = APIRouter(prefix="/api/v1", tags=["dermafair"])
 
@@ -39,6 +42,8 @@ async def predict_skin_lesion(
     request: Request,
     file: UploadFile = File(...),
     model_name: str = Form("dermafair_master_v1"),
+    fst_group: str | None = Form(None),
+    consent_research_review: bool = Form(False),
     db: Session = Depends(get_db),
 ):
     predict_rate_limiter.check(request)
@@ -76,6 +81,20 @@ async def predict_skin_lesion(
     if not result["valid"]:
         raise HTTPException(status_code=400, detail=result["error"])
 
+    # Enrich with lightweight CPU visual triage & cached NIH/PubMed/Wikipedia medical info
+    result["visual_triage"] = assess_visual_severity(file_bytes)
+    target_disease = result.get("top_candidate") if result.get("is_unknown") else result.get("predicted_class")
+    if target_disease and target_disease != "Unknown / Out-of-Distribution":
+        result["medical_info"] = lookup_medical_info(str(target_disease), allow_network=(settings.APP_ENV == "production"))
+    if consent_research_review:
+        result["review_queue"] = enqueue_opt_in_review(
+            file_bytes=file_bytes,
+            top_prediction=str(target_disease or result.get("predicted_class", "Unknown")),
+            mars_score=result.get("ood_score"),
+            fst_optional=fst_group,
+            consent=True,
+        )
+
     if result.get("model_available"):
         metrics_store.record_inference(bool(result.get("abstained")), time.perf_counter() - t0)
         log = PredictionLog(
@@ -91,6 +110,11 @@ async def predict_skin_lesion(
         db.commit()
 
     return result
+
+
+@router.get("/medical-info/{disease}")
+def get_medical_info(disease: str):
+    return lookup_medical_info(disease, allow_network=True)
 
 
 @router.get("/fairness")

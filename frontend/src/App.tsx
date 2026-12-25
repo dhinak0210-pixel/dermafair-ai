@@ -102,6 +102,23 @@ interface PredictionResult {
   abstention_reason?: string | null
   class_probabilities?: Record<string, number>
   gradcam_base64?: string | null
+  visual_triage?: {
+    band: string
+    red_flags: string[]
+    disclaimer: string
+  }
+  medical_info?: {
+    disease: string
+    summary: string
+    when_to_see_doctor: string
+    source: string
+    source_url: string
+  }
+  review_queue?: {
+    uuid: string
+    status: string
+    exif_stripped: boolean
+  }
   quality?: {
     width: number
     height: number
@@ -131,6 +148,7 @@ export default function App() {
 
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [consentResearchReview, setConsentResearchReview] = useState(false)
   const [prediction, setPrediction] = useState<PredictionResult | null>(null)
   const [predictLoading, setPredictLoading] = useState(false)
   const [predictError, setPredictError] = useState<string | null>(null)
@@ -199,6 +217,7 @@ export default function App() {
       const form = new FormData()
       form.append('file', file)
       form.append('model_name', masterModel?.master_model_name ?? 'dermafair_master_114_v1')
+      form.append('consent_research_review', String(consentResearchReview))
       const res = await fetch('/api/v1/predict', { method: 'POST', body: form })
       const data = await res.json()
       if (!res.ok) {
@@ -391,6 +410,18 @@ export default function App() {
                 />
               )}
 
+              <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={consentResearchReview}
+                  onChange={(e) => setConsentResearchReview(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-700 bg-slate-950"
+                />
+                <span>
+                  Opt in to anonymized research review (strips EXIF/GPS metadata; unchecked by default)
+                </span>
+              </label>
+
               <button
                 onClick={handlePredict}
                 disabled={!file || predictLoading}
@@ -476,6 +507,66 @@ export default function App() {
                         ))}
                     </div>
                   )}
+                  {prediction.abstained && (
+                    <div className="p-3 rounded-lg bg-amber-950/60 border border-amber-700/60 text-xs text-amber-200">
+                      <p className="font-semibold">
+                        Unknown / outside training scope — please consult a dermatologist.
+                      </p>
+                      <p className="text-amber-300/80 mt-0.5">{prediction.abstention_reason}</p>
+                    </div>
+                  )}
+
+                  {prediction.visual_triage && (
+                    <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-slate-400">Visual Severity Triage</span>
+                        <span
+                          className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                            prediction.visual_triage.band.startsWith('Severe')
+                              ? 'bg-rose-500/20 text-rose-300'
+                              : prediction.visual_triage.band === 'Moderate'
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : 'bg-emerald-500/20 text-emerald-300'
+                          }`}
+                        >
+                          {prediction.visual_triage.band}
+                        </span>
+                      </div>
+                      {prediction.visual_triage.red_flags.length > 0 && (
+                        <p className="text-xs text-amber-300">
+                          Flags: {prediction.visual_triage.red_flags.join(' · ')}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-slate-400">{prediction.visual_triage.disclaimer}</p>
+                    </div>
+                  )}
+
+                  {prediction.medical_info && (
+                    <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-cyan-300">
+                          Medical Reference: {prediction.medical_info.disease}
+                        </span>
+                        <a
+                          href={prediction.medical_info.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-cyan-400 hover:underline"
+                        >
+                          {prediction.medical_info.source} ↗
+                        </a>
+                      </div>
+                      <p className="text-slate-300">{prediction.medical_info.summary}</p>
+                      <p className="text-slate-400">{prediction.medical_info.when_to_see_doctor}</p>
+                    </div>
+                  )}
+
+                  {prediction.review_queue && (
+                    <p className="text-xs text-emerald-300">
+                      Queued for anonymized research review (UUID: {prediction.review_queue.uuid}, EXIF stripped).
+                    </p>
+                  )}
+
                   <div className="flex items-center gap-2 text-xs">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                     <span>

@@ -33,6 +33,7 @@ class Settings(BaseSettings):
 
     MODEL_ARTIFACTS_DIR: str = "./ml/artifacts"
     DEFAULT_DEVICE: str = "cpu"
+    HF_SPACE_INFER_URL: str = ""
 
     @property
     def cors_origins_list(self) -> list[str]:

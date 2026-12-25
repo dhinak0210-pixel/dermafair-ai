@@ -76,6 +76,17 @@ We present **DermaFair AI**, an open-source, zero-cost, reproducible research pl
   - **3-Model Multimodal Soft-Voting Ensemble + Temp Scaling (`T=1.1667`):** Accuracy **`50.09%`** (`0.5009`), Balanced Accuracy **`36.78%`**, Macro F1 **`37.23%`**, ECE **`0.0607`**.
   - **3-FST Subgroup Fairness:** `FST_I_II` (`n=267`, acc `48.69%`, ECE `0.0648`), `FST_III_IV` (`n=213`, acc `48.36%`, ECE `0.0650`), `FST_V_VI` (`n=32`, acc `75.00%`, ECE `0.2034`), `UNANNOTATED` (`n=15`, acc `46.67%`); **`max_min_recall_gap = 0.1438`**.
 
+### 3.7 DermaFair AI v2 Architecture (v1 vs. v2 Open-Set & Fair Continual Learning)
+| Capability | DermaFair AI v1 | DermaFair AI v2 (Implemented) |
+|---|---|---|
+| **Backbone & Open-Set** | Fixed `117`-class `densenet121` | `google/derm-foundation` (`6144-d`) + `DermLIP`/`BiomedCLIP` + `FAISS IndexFlatIP` (`ml/scripts/extract_embeddings_v2.py`, `build_faiss_index.py`) |
+| **OOD Detection** | Raw logit energy + flat-texture gate | Stage 1 DermLIP skin/non-skin gate (`ml/ood/skin_gate.py`) + Stage 2 MaRS residual Mahalanobis autoencoder (`ml/ood/mars_detector.py`) + Mondrian per-FST p95 (`ml/ood/mondrian_calibrator.py`) |
+| **Fairness CI Gate** | `max_min_recall_gap <= 0.30` & `ECE <= 0.25` | Extended with OOD Fairness Gap $\Delta_{\text{OOD}} = |\text{FAR}_{\text{FST\_I\_II}} - \text{FAR}_{\text{FST\_V\_VI}}| \le 0.15$ (`scripts/check_fairness_gate.py`) |
+| **Triage & Medical Info** | None | Non-staging visual triage (`ml/triage/severity.py`) + 24h SQLite-cached NIH PubMed / MedlinePlus / Wikipedia lookup (`backend/services/medical_info.py`) |
+| **Continual Learning** | Static checkpoints | Opt-in EXIF-stripped queue (`backend/services/review_queue.py`) + human-verified `<1s` FAISS append (`scripts/verify_and_index.py`) |
+
+*(Note: Running `ml/scripts/extract_embeddings_v2.py` + `ml/scripts/eval_v2_open_set.py` for full `google/derm-foundation` & `DermLIP` metrics requires accepting free Hugging Face gated model terms for `google/derm-foundation` and executing on Colab T4.)*
+
 ## 4. Limitations & Future Work
 - `FST_V_VI` remains underrepresented in SCIN (`52/593` in the 117-class test split; `11/115` in the 5-class benchmark), yielding wider Wilson confidence intervals and higher ECE (`0.0993`).
 - Long-tail 117-class classification (`13.83%` top-1, `46.88%` top-5, `0.0426` macro F1) requires larger multi-source datasets (full `HAM10000` + `BCN20000` + `PAD-UFES-20` + `DDI`) and long-tail loss weighting.
