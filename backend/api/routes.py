@@ -1,5 +1,7 @@
 import json
 import time
+import urllib.request
+import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -16,6 +18,37 @@ from ml.inference.predictor import DISCLAIMER, run_inference
 from ml.triage.severity import assess_visual_severity
 
 router = APIRouter(prefix="/api/v1", tags=["dermafair"])
+
+
+def _try_hf_space_infer(file_bytes: bytes, filename: str, fst_group: str | None) -> dict | None:
+    """Call optional Hugging Face Space v2 inference microservice; return None on cold-start/failure."""
+    base = settings.HF_SPACE_INFER_URL.strip().rstrip("/")
+    if not base:
+        return None
+    boundary = f"----DermaFair{uuid.uuid4().hex}"
+    parts = [
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename or 'upload.png'}\"\r\nContent-Type: application/octet-stream\r\n\r\n".encode(),
+        file_bytes,
+        b"\r\n",
+    ]
+    if fst_group:
+        parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"fst_group\"\r\n\r\n{fst_group}\r\n".encode())
+    parts.append(f"--{boundary}--\r\n".encode())
+    body = b"".join(parts)
+    req = urllib.request.Request(
+        f"{base}/infer",
+        data=body,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "User-Agent": "DermaFair-Render/0.2"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8.0) as resp:  # nosec B310
+            data = json.loads(resp.read().decode("utf-8"))
+        if isinstance(data, dict) and data.get("predictions"):
+            return data
+    except Exception:
+        return None
+    return None
 
 
 def _load_eval_summary() -> dict:
@@ -72,12 +105,18 @@ async def predict_skin_lesion(
     file_bytes = b"".join(chunks)
 
     t0 = time.perf_counter()
-    result = run_inference(
-        file_bytes=file_bytes,
-        model_name=model_name,
-        artifacts_dir=settings.MODEL_ARTIFACTS_DIR,
-        max_size_mb=settings.MAX_UPLOAD_SIZE_MB,
-    )
+    hf_result = _try_hf_space_infer(file_bytes, file.filename or "upload.png", fst_group)
+    if hf_result is not None:
+        hf_result["valid"] = True
+        hf_result["model_available"] = True
+        result = hf_result
+    else:
+        result = run_inference(
+            file_bytes=file_bytes,
+            model_name=model_name,
+            artifacts_dir=settings.MODEL_ARTIFACTS_DIR,
+            max_size_mb=settings.MAX_UPLOAD_SIZE_MB,
+        )
     if not result["valid"]:
         raise HTTPException(status_code=400, detail=result["error"])
 

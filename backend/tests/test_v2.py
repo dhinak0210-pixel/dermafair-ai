@@ -134,3 +134,9 @@ def test_fusion_probabilities_and_predict_v2_enrichment():
     body = res.json()
     assert "visual_triage" in body
     assert "review_queue" not in body
+
+
+def test_hf_space_infer_fallback_when_unset():
+    from backend.api.routes import _try_hf_space_infer
+
+    assert _try_hf_space_infer(b"png", "test.png", "FST_V_VI") is None
