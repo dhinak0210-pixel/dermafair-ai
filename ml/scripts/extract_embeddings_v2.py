@@ -17,14 +17,14 @@ def _load_derm_foundation():
     import tensorflow as tf
     from huggingface_hub import snapshot_download
 
-    for gpu in tf.config.list_physical_devices("GPU"):
-        try:
-            tf.config.experimental.set_memory_growth(gpu, True)
-        except Exception as exc:
-            print(f"Memory growth note: {exc}", flush=True)
+    try:
+        tf.config.set_visible_devices([], "GPU")
+    except Exception as exc:
+        print(f"TF visible device note: {exc}", flush=True)
 
     model_dir = snapshot_download("google/derm-foundation")
-    model = tf.saved_model.load(model_dir)
+    with tf.device("/CPU:0"):
+        model = tf.saved_model.load(model_dir)
     return tf, model, model.signatures["serving_default"]
 
 
@@ -47,7 +47,8 @@ def extract_derm_foundation(records: list[dict], out_path: Path, batch_size: int
                     )
                 )
                 serialized.append(ex.SerializeToString())
-        out = infer(inputs=tf.constant(serialized))
+        with tf.device("/CPU:0"):
+            out = infer(inputs=tf.constant(serialized))
         vec = out["embedding"].numpy().astype(np.float16)
         embs.append(vec)
         if (i // batch_size) % 20 == 0:

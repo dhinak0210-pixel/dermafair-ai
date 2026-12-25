@@ -176,8 +176,8 @@ def dedup_scin_manifest(seen_hashes: set[str]) -> dict:
         "dataset_id": "scin",
         "deduped_count": len(deduped),
         "duplicates_removed": dups,
-        "train_count": int((deduped["split"] == "train").sum()),
-        "test_count": int((deduped["split"] == "test").sum()),
+        "train_count": int((deduped["split"] == "train").sum()) if "split" in deduped.columns else 0,
+        "test_count": int((deduped["split"] == "test").sum()) if "split" in deduped.columns else 0,
     }
 
 
