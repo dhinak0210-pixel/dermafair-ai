@@ -70,11 +70,16 @@ def main() -> None:
     parser.add_argument("--emb-dir", default="ml/artifacts/embeddings")
     parser.add_argument("--splits", default="ml/artifacts/splits_v2.json")
     parser.add_argument("--out", default="ml/artifacts/v2_open_set_report.json")
+    parser.add_argument("--emb-suffix", default="auto", help="auto, _derm_foundation.npy, or _dermlip.npy")
     args = parser.parse_args()
 
     emb_dir = Path(args.emb_dir)
-    if not (emb_dir / "id_train_derm_foundation.npy").exists():
-        print(f"Missing cached embeddings in {emb_dir}. Run ml/scripts/extract_embeddings_v2.py on Colab T4 first.")
+    if args.emb_suffix == "auto":
+        suffix = "_derm_foundation.npy" if (emb_dir / "id_train_derm_foundation.npy").exists() else "_dermlip.npy"
+    else:
+        suffix = args.emb_suffix
+    if not (emb_dir / f"id_train{suffix}").exists():
+        print(f"Missing cached embeddings in {emb_dir} (*{suffix}). Run ml/scripts/extract_embeddings_v2.py on Colab T4 first.")
         return
 
     splits = json.loads(Path(args.splits).read_text(encoding="utf-8"))
@@ -82,7 +87,7 @@ def main() -> None:
     cls_to_idx = {c: i for i, c in enumerate(id_classes)}
 
     def _load(name: str):
-        x = np.load(emb_dir / f"{name}_derm_foundation.npy").astype(np.float32)
+        x = np.load(emb_dir / f"{name}{suffix}").astype(np.float32)
         recs = json.loads((emb_dir / f"{name}_meta.json").read_text(encoding="utf-8"))
         return x, recs
 

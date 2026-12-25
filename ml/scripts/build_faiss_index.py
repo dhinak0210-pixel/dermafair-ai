@@ -23,6 +23,8 @@ def build_index(emb_dir: Path, out_dir: Path) -> dict:
 
     for split_name in ("id_train", "rare_fewshot"):
         emb_p = emb_dir / f"{split_name}_derm_foundation.npy"
+        if not emb_p.exists():
+            emb_p = emb_dir / f"{split_name}_dermlip.npy"
         meta_p = emb_dir / f"{split_name}_meta.json"
         if not emb_p.exists() or not meta_p.exists():
             continue
