@@ -13,14 +13,24 @@ import torch
 from PIL import Image
 
 
-def extract_derm_foundation(records: list[dict], out_path: Path, batch_size: int = 16) -> Path:
-    """Extract 6144-d float16 embeddings from google/derm-foundation."""
+def _load_derm_foundation():
     import tensorflow as tf
     from huggingface_hub import snapshot_download
 
+    for gpu in tf.config.list_physical_devices("GPU"):
+        try:
+            tf.config.experimental.set_memory_growth(gpu, True)
+        except Exception as exc:
+            print(f"Memory growth note: {exc}", flush=True)
+
     model_dir = snapshot_download("google/derm-foundation")
     model = tf.saved_model.load(model_dir)
-    infer = model.signatures["serving_default"]
+    return tf, model, model.signatures["serving_default"]
+
+
+def extract_derm_foundation(records: list[dict], out_path: Path, batch_size: int = 16, loaded=None) -> Path:
+    """Extract 6144-d float16 embeddings from google/derm-foundation."""
+    tf, _model, infer = loaded if loaded is not None else _load_derm_foundation()
 
     embs = []
     for i in range(0, len(records), batch_size):
@@ -100,13 +110,14 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    df_loaded = None if args.skip_derm_foundation else _load_derm_foundation()
     for split_name in args.only_splits:
         records = splits_data["splits"].get(split_name, [])
         if not records:
             continue
         print(f"=== Extracting {split_name} (n={len(records)}) ===", flush=True)
         if not args.skip_derm_foundation:
-            extract_derm_foundation(records, out_dir / f"{split_name}_derm_foundation.npy")
+            extract_derm_foundation(records, out_dir / f"{split_name}_derm_foundation.npy", loaded=df_loaded)
         if not args.skip_dermlip:
             extract_dermlip_or_biomedclip(records, out_dir / f"{split_name}_dermlip.npy")
         Path(out_dir / f"{split_name}_meta.json").write_text(json.dumps(records, indent=2), encoding="utf-8")

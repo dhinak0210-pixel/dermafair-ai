@@ -154,7 +154,8 @@ def dedup_scin_manifest(seen_hashes: set[str]) -> dict:
     dups = 0
     keep_mask = []
     for _, row in merged.iterrows():
-        p = img_dir / Path(str(row["image_1_path"])).name
+        img_rel = row.get("image_1_path") or row.get("image_1_path_x") or row.get("image_1_path_y") or ""
+        p = img_dir / Path(str(img_rel)).name
         if not p.exists():
             hashes.append("")
             keep_mask.append(False)
@@ -169,7 +170,7 @@ def dedup_scin_manifest(seen_hashes: set[str]) -> dict:
             hashes.append(sha)
             keep_mask.append(True)
     merged["sha256"] = hashes
-    deduped = merged[keep_mask].drop(columns=["image_1_path"]).reset_index(drop=True)
+    deduped = merged[keep_mask].drop(columns=["image_1_path", "image_1_path_x", "image_1_path_y"], errors="ignore").reset_index(drop=True)
     deduped.to_csv(scin_csv, index=False)
     return {
         "dataset_id": "scin",
