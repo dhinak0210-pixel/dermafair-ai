@@ -1,0 +1,20 @@
+{
+  "_disclaimer": "Visual triage only; clinical staging (e.g., Stage I-IV) requires an in-person exam and biopsy.",
+  "bands": {
+    "Mild": [
+      "mild early localized skin irritation or small flat spot",
+      "subtle localized rash with minimal inflammation and intact skin surface",
+      "small superficial macule or mild dry patch without ulceration or bleeding"
+    ],
+    "Moderate": [
+      "moderate spreading raised scaly or inflamed skin plaque",
+      "multiple clustered papules, plaques, or vesicles covering a moderate skin area",
+      "prominent inflamed or hyperpigmented skin eruption with noticeable scaling or crust"
+    ],
+    "Severe": [
+      "severe ulcerated bleeding crusted or rapidly irregular dark lesion",
+      "widespread confluent bullae, deep ulceration, necrosis, or hemorrhagic exudate",
+      "highly irregular multicolored or bleeding skin lesion requiring prompt dermatologist review"
+    ]
+  }
+}

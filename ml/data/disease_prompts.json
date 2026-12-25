@@ -1,0 +1,93 @@
+{
+  "_meta": {
+    "description": "Open-vocabulary clinical visual prompts covering lighter (FST I-II) and darker (FST V-VI) skin-tone presentations.",
+    "templates": [
+      "a close-up clinical photograph of {disease} on human skin",
+      "a dermatology photo showing {disease} with {light_desc} on lighter skin",
+      "a dermatology photo showing {disease} with {dark_desc} on darker skin",
+      "a clinical skin lesion photo consistent with {disease}"
+    ]
+  },
+  "diseases": {
+    "Eczema": {
+      "light_desc": "erythematous dry scaly pruritic patches or plaques",
+      "dark_desc": "violaceous, ashy-gray, or hyperpigmented scaly lichenified plaques"
+    },
+    "Allergic Contact Dermatitis": {
+      "light_desc": "well-demarcated bright red edematous papules or vesicles",
+      "dark_desc": "hyperpigmented or violaceous swollen plaques with lichenification"
+    },
+    "Urticaria": {
+      "light_desc": "raised pale-pink edematous wheals with surrounding erythema",
+      "dark_desc": "skin-colored or slightly hyperpigmented raised edematous wheals"
+    },
+    "Insect Bite": {
+      "light_desc": "erythematous pruritic papules with a central punctum",
+      "dark_desc": "firm hyperpigmented or violaceous papules with central punctum"
+    },
+    "Folliculitis": {
+      "light_desc": "perifollicular erythematous papules and small pustules",
+      "dark_desc": "perifollicular hyperpigmented papules and pustules"
+    },
+    "Psoriasis": {
+      "light_desc": "well-demarcated salmon-pink plaques with silvery-white scale",
+      "dark_desc": "well-demarcated violaceous or dark-brown plaques with thick grayish scale"
+    },
+    "Tinea": {
+      "light_desc": "annular erythematous plaques with an active scaly border and central clearing",
+      "dark_desc": "annular hyperpigmented plaques with raised scaly advancing border"
+    },
+    "Herpes Zoster": {
+      "light_desc": "grouped vesicles on an erythematous base following a dermatome",
+      "dark_desc": "grouped vesicles or crusted pustules on a violaceous or hyperpigmented dermatomal base"
+    },
+    "Acne": {
+      "light_desc": "comedones, erythematous papules, and pustules on face or trunk",
+      "dark_desc": "comedones, papules, pustules, and post-inflammatory hyperpigmented macules"
+    },
+    "Melanocytic Nevus": {
+      "light_desc": "symmetric uniformly pigmented tan-to-brown macule or papule",
+      "dark_desc": "symmetric dark-brown to black macule or papule with regular borders"
+    },
+    "Melanoma": {
+      "light_desc": "asymmetric multicolored lesion with irregular borders and dark/pink/blue hues",
+      "dark_desc": "asymmetric dark-brown or black lesion with irregular borders or acral pigmentation"
+    },
+    "Basal Cell Carcinoma": {
+      "light_desc": "pearly translucent papule with telangiectasias or rolled border",
+      "dark_desc": "pigmented pearly papule or nodule with rolled translucent border"
+    },
+    "Actinic Keratosis": {
+      "light_desc": "rough gritty scaly erythematous macule on sun-exposed skin",
+      "dark_desc": "rough hyperkeratotic hyperpigmented plaque on sun-exposed skin"
+    },
+    "Seborrheic Dermatitis": {
+      "light_desc": "greasy yellowish scale on erythematous patches in seborrheic areas",
+      "dark_desc": "hypopigmented or hyperpigmented patches with fine greasy scale"
+    },
+    "Vitiligo": {
+      "light_desc": "well-demarcated chalk-white depigmented macules and patches",
+      "dark_desc": "sharply demarcated depigmented macules contrasting strongly with surrounding skin"
+    },
+    "Bullous Pemphigoid": {
+      "light_desc": "tense fluid-filled bullae on erythematous or urticarial skin",
+      "dark_desc": "tense bullae on hyperpigmented or violaceous skin"
+    },
+    "Scabies": {
+      "light_desc": "excoriated erythematous papules and linear burrows in web spaces",
+      "dark_desc": "excoriated hyperpigmented papules, nodules, and burrows"
+    },
+    "Lichen Planus": {
+      "light_desc": "flat-topped violaceous polygonal pruritic papules with Wickham striae",
+      "dark_desc": "deeply violaceous or dark-brown flat-topped polygonal papules"
+    },
+    "Granuloma Annulare": {
+      "light_desc": "annular ring of smooth skin-colored to pink dermal papules without scale",
+      "dark_desc": "annular ring of smooth skin-colored or hyperpigmented dermal papules"
+    },
+    "Pityriasis Rosea": {
+      "light_desc": "oval salmon-colored plaques with collarette scale in Christmas-tree pattern",
+      "dark_desc": "oval hyperpigmented or papular plaques with fine collarette scale"
+    }
+  }
+}
