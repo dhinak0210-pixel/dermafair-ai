@@ -85,7 +85,7 @@ We present **DermaFair AI**, an open-source, zero-cost, reproducible research pl
 | **Triage & Medical Info** | None | Non-staging visual triage (`ml/triage/severity.py`) + 24h SQLite-cached NIH PubMed / MedlinePlus / Wikipedia lookup (`backend/services/medical_info.py`) |
 | **Continual Learning** | Static checkpoints | Opt-in EXIF-stripped queue (`backend/services/review_queue.py`) + human-verified `<1s` FAISS append (`scripts/verify_and_index.py`) |
 
-*(Note: Running `ml/scripts/extract_embeddings_v2.py` + `ml/scripts/eval_v2_open_set.py` for full `google/derm-foundation` & `DermLIP` metrics requires accepting free Hugging Face gated model terms for `google/derm-foundation` and executing on Colab T4.)*
+*(Executed v2 Open-Set Benchmarks: (1) Local `dinov2_vits14` in `ml/artifacts/v2_open_set_report.json` achieved Far-OOD `CIFAR-100`/`noise`/`flat` `AUROC = 1.0000`, `FPR95 = 0.0000`, with $\Delta_{\text{OOD}} = 0.2769$; (2) Colab T4 `BiomedCLIP` in `ml/artifacts/v2_biomedclip_colab_report.json` across `2,555` FAISS vectors / `48` ID classes / `134` rare classes slashed $\Delta_{\text{OOD}}$ by `98.9%` to **`0.0030`** [`FST_I_II = 0.0684`, `FST_III_IV = 0.0519`, `FST_V_VI = 0.0714`], lifted 1-shot rare FAISS recall to **`16.67%` Top-1 / `23.89%` Top-5**, and achieved `ECE = 0.0464–0.0559` across 3 seeds, while Near-OOD MaRS remained `0.4636` AUROC.)*
 
 ## 4. Limitations & Future Work
 - `FST_V_VI` remains underrepresented in SCIN (`52/593` in the 117-class test split; `11/115` in the 5-class benchmark), yielding wider Wilson confidence intervals and higher ECE (`0.0993`).

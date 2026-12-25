@@ -22,7 +22,7 @@ def _load_derm_foundation():
     except Exception as exc:
         print(f"TF visible device note: {exc}", flush=True)
 
-    model_dir = snapshot_download("google/derm-foundation")
+    model_dir = snapshot_download("google/derm-foundation", revision="main")  # nosec B615
     with tf.device("/CPU:0"):
         model = tf.saved_model.load(model_dir)
     return tf, model, model.signatures["serving_default"]

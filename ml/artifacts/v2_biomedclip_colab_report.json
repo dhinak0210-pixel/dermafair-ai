@@ -1,0 +1,58 @@
+{
+  "hardware": "Google Colab Tesla T4 (CUDA)",
+  "backbone": "hf-hub:microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224",
+  "embedding_dim": 512,
+  "faiss_index": {
+    "total_indexed": 2555,
+    "dim": 512,
+    "out_dir": "models/faiss_index"
+  },
+  "id_3seed_runs": [
+    {
+      "seed": 42,
+      "optimal_T": 1.8136,
+      "accuracy": 0.226,
+      "balanced_accuracy": 0.2056,
+      "macro_f1": 0.1455,
+      "ece": 0.0472,
+      "max_min_recall_gap": 0.2206
+    },
+    {
+      "seed": 101,
+      "optimal_T": 1.7163,
+      "accuracy": 0.2295,
+      "balanced_accuracy": 0.2007,
+      "macro_f1": 0.1441,
+      "ece": 0.0464,
+      "max_min_recall_gap": 0.2294
+    },
+    {
+      "seed": 202,
+      "optimal_T": 1.8128,
+      "accuracy": 0.2397,
+      "balanced_accuracy": 0.1881,
+      "macro_f1": 0.1575,
+      "ece": 0.0559,
+      "max_min_recall_gap": 0.229
+    }
+  ],
+  "rare_fewshot_faiss": {
+    "rare_classes": 134,
+    "queries": 180,
+    "top1_recall": 0.1667,
+    "top5_recall": 0.2389
+  },
+  "near_ood_mars": {
+    "auroc": 0.4636,
+    "fpr95": 0.9653
+  },
+  "ood_fairness": {
+    "far_by_group": {
+      "FST_I_II": 0.0684,
+      "FST_III_IV": 0.0519,
+      "FST_V_VI": 0.0714
+    },
+    "delta_ood": 0.003
+  },
+  "eval_duration_s": 17.11
+}
