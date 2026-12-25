@@ -1,0 +1,13 @@
+artifact_path,format,total_rows,train_rows,val_rows,test_rows,skin_tone_or_subgroups,defects
+data/bcn20000_split_manifest.csv,csv_manifest,500,401,0,99,UNANNOTATED:500,all_skin_tone_UNANNOTATED
+data/ham10000_split_manifest.csv,csv_manifest,500,401,0,99,UNANNOTATED:500,all_skin_tone_UNANNOTATED
+data/isic_split_manifest.csv,csv_manifest,90,62,13,15,UNANNOTATED:90,all_skin_tone_UNANNOTATED; missing_sha256_column
+data/milk10k_split_manifest.csv,csv_manifest,500,399,0,101,UNANNOTATED:500,all_skin_tone_UNANNOTATED
+data/pad_ufes_20_split_manifest.csv,csv_manifest,500,401,0,99,UNANNOTATED:500,patient_overlap_across_splits(test&train:25); all_skin_tone_UNANNOTATED
+data/scin_split_manifest.csv,csv_manifest,2954,2363,0,591,FST_III_IV:1282;FST_I_II:1332;FST_V_VI:265;UNANNOTATED:75,none
+ml/artifacts/splits_v2.json#id_train,json_split,1200,1200,0,0,FST_III_IV:489;FST_I_II:517;FST_V_VI:104;UNANNOTATED:90,none
+ml/artifacts/splits_v2.json#id_val,json_split,150,0,150,0,FST_III_IV:61;FST_I_II:65;FST_V_VI:13;UNANNOTATED:11,none
+ml/artifacts/splits_v2.json#id_test,json_split,150,0,0,150,FST_III_IV:61;FST_I_II:64;FST_V_VI:13;UNANNOTATED:12,none
+ml/artifacts/splits_v2.json#rare_fewshot,json_split,153,0,0,0,FST_III_IV:60;FST_I_II:55;FST_V_VI:26;UNANNOTATED:12,invalid_class_label_brackets(count=1)
+ml/artifacts/splits_v2.json#near_ood,json_split,322,0,0,0,FST_III_IV:154;FST_I_II:131;FST_V_VI:27;UNANNOTATED:10,none
+ml/artifacts/splits_v2.json#far_ood,json_split_far_ood,700,0,0,0,cifar100_test:500;synthetic_gaussian_noise:100;synthetic_blank_flat:100,none

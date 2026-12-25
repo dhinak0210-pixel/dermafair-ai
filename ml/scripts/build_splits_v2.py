@@ -51,7 +51,7 @@ def load_all_sources() -> pd.DataFrame:
         merged["fst_group"] = fst_raw.apply(_map_fst)
         for _, r in merged.iterrows():
             dis = r.get("disease")
-            if pd.isna(dis) or not str(dis).strip():
+            if pd.isna(dis) or str(dis).strip().lower() in {"", "[]", "none", "nan"}:
                 continue
             for col in ("image_1_path", "image_2_path", "image_3_path"):
                 vp = r.get(col)

@@ -1,0 +1,30 @@
+path,size_bytes,sha256,architecture,num_classes,seed,mitigation,ood_energy_threshold,checkpoint_type,notes
+ml/artifacts/isic_public/densenet121.pt,28432005,b276bc30ff27c5083889dfc0b66c2176f374d39241db9d425e3bd89b2d3ea109,densenet121,2,,,,full_checkpoint,
+ml/artifacts/isic_public/ghostnet_lite.pt,598767,a889cd086adc73429065686d847f9f41812cc74bc0655bea8296aa5f0c447ee0,ghostnet_lite,2,,,,full_checkpoint,
+ml/artifacts/isic_public/mobilenet_v3_small.pt,6217045,7064ebe82e2107d40748dc2420d8be3ac26c643194eaa4386caa00ec63527b8a,mobilenet_v3_small,2,,,,full_checkpoint,
+ml/artifacts/isic_public/resnet18.pt,44789643,6e0543ebab415dbd2068242b9699840fb52f13c7946235431d7bef69ec269856,resnet18,2,,,,full_checkpoint,
+ml/artifacts/multiseed/ham_bin_convnext_tiny_s101.pt,15067,f72f7299d7cbab71bad466f1af62a4ed6d3415c14b916b376c02bcdd6a88b5ed,convnext_tiny,2,101,,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/ham_bin_convnext_tiny_s202.pt,15067,228881008d0f946e45ed53895de537c51f80774080fc206c4cc14c42cbb66f57,convnext_tiny,2,202,,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/ham_bin_convnext_tiny_s42.pt,15057,dc0646e9de8d504f723684a427f7f49a84f19a6e0c9b646b7274c2c8eff376b9,convnext_tiny,2,42,,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/ham_bin_densenet121_s101.pt,19143,242c490bd3ea30f87081a31bd27032ed4bbcfe795e4ba21c6c8271b2b672fd10,densenet121,2,101,,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/ham_bin_densenet121_s202.pt,19143,d2959664e5b0f9c44c0bc4492d3de05ddf66aed2ac82ce5f7051581a4a4d7344,densenet121,2,202,,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/ham_bin_densenet121_s42.pt,19133,653b89abf9d35090eede9c220ce5bc77aa13b7974812b8f5cbe1412ce41a69f7,densenet121,2,42,,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/ham_bin_dinov2_vits14_s101.pt,8923,463e13fedc98cb3382704f86f3121def8fc7b7ff449c56e349385ceee8117c15,dinov2_vits14,2,101,,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/ham_bin_dinov2_vits14_s202.pt,8923,cc5dc935f273a2bfb242f193d47fa1756071f6edaff1aa8d67eaa6423c1a507e,dinov2_vits14,2,202,,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/ham_bin_dinov2_vits14_s42.pt,8913,cc2e4d6363a0f2705c1e0f529fb9f99c7f1e3c2f48ef3c614890ac42686c6822,dinov2_vits14,2,42,,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_densenet121_ce_s101.pt,31505,1f9e2f7fd02a464e039b55607bd43df8109d2ce6e2f3b84533fffa952794699f,densenet121,5,101,ce,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_densenet121_ce_s202.pt,31505,159e7e8a78ea4810e9920241576d4e5d44d1b01c3cf8e6bc96f79b527ca462a2,densenet121,5,202,ce,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_densenet121_ce_s42.pt,31495,53edbcbea878ef7b48ad50ab6587e840dc5cc54b542759b233836697d7c9d3ac,densenet121,5,42,ce,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_dinov2_vits14_ce_s101.pt,13605,d145b1b5bba64b6674709f7d0fbffea5e9b8ff63414750770de8d5ecae5609df,dinov2_vits14,5,101,ce,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_dinov2_vits14_ce_s202.pt,13605,6ca584ba58951696f847bddbdd9a2309d3a73d9cabe589a64a10c8384baab491,dinov2_vits14,5,202,ce,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_dinov2_vits14_ce_s42.pt,13595,3900be5dbb8e4cd771e2386cf7d9fd09239a4b95979347c7a957303fe0db9b50,dinov2_vits14,5,42,ce,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_dinov2_vits14_focal_s101.pt,13635,308c3a2180d27721f892a2422e7b3bff9fcc865ee96ea6edf5ca58dfb1f61b80,dinov2_vits14,5,101,focal,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_dinov2_vits14_focal_s202.pt,13635,28e40400fc07a6c355be97a6b13db60ddae22c2b30e0203d97ac0ef20e642a82,dinov2_vits14,5,202,focal,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_dinov2_vits14_focal_s42.pt,13625,afdc865d3ea7d9bf6958b3460a19403d50ffd514e429777515b437fe4a69d7b0,dinov2_vits14,5,42,focal,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_dinov2_vits14_group_dro_s101.pt,13675,f66ba33a6a6687200f64eeae220e3fff960fe59eb52504e37e8294ab534840be,dinov2_vits14,5,101,group_dro,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_dinov2_vits14_group_dro_s202.pt,13675,dc2a271f4fa90239646ce86025ca3b60a83a9b5879a3647b848a65b4b77acea7,dinov2_vits14,5,202,group_dro,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/multiseed/scin5_dinov2_vits14_group_dro_s42.pt,13665,abe92f537405b484b7f12af629cab8bd840633c04bd1f7afff29e5f599301d05,dinov2_vits14,5,42,group_dro,,head_only_checkpoint,head-only weights (4 tensors)
+ml/artifacts/scin/efficientnet_b0.pt,16353503,384653bda7288d35a0f1bddde66684077adcde50293b2a022103d61eb28a1d4c,efficientnet_b0,4,,,-1.2249,full_checkpoint,
+ml/artifacts/scin/mobilenet_v3_small.pt,6225365,b4ad43f1e10edc96ae62e2aca476e76746cd83ae851d90546c1b0792f228fe63,mobilenet_v3_small,4,,,-1.1067,full_checkpoint,
+models/master_model/model_weights.pt,28918271,e95e6a4f744df2edb6b820df61c5dadd0d4175a17ddd2bc1707f8f4fa58774e6,densenet121,117,,,-1.9347,full_checkpoint,master_model_name=dermafair_master_114_v1
+models/master_model/model_weights_int8.pt,44789149,b9ce5a17746da76d9960298ed2e76deedb73d06fc0d0e21d60dd473b390e77ee,resnet18_int8_quantized,,,,,raw_quantized_state_dict,quantized state_dict (124 keys)

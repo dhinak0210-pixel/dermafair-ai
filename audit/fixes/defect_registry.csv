@@ -1,0 +1,8 @@
+defect_id,severity,component,description,status,fix_applied
+DEF-01,P1,data/pad_ufes_20_split_manifest.csv,25 patient_ids overlapped between train and test due to grouping by lesion_id instead of patient_id in scale_datasets_e1.py,FIXED,"Updated scale_datasets_e1.py to group by patient_id + re-split pad_ufes_20_split_manifest.csv (0 patient/lesion overlap)"
+DEF-02,P1,frontend/src/App.tsx,Fairness tab <select> overflowed 360x800 and 390x844 mobile viewports (scrollWidth=627),FIXED,"Added flex-wrap and w-full sm:w-auto max-w-full min-w-0 on Fairness selector (verified via npm run build)"
+DEF-03,P2,ml/artifacts/splits_v2.json,rare_classes and rare_fewshot contained 1 invalid label string "[]",FIXED,"Filtered invalid empty/[]/none/nan labels in ml/scripts/build_splits_v2.py and regenerated splits_v2.json"
+DEF-04,P2,hf_space_inference/app.py,Line 68 had placeholder stub returning hardcoded 0.0/[] when artifacts exist,FIXED,"Removed placeholder stub; returns explicit HTTP 501 until Derm Foundation encoder is attached in Space"
+DEF-05,P3,frontend/src/App.tsx & index.html,Missing form id/name attributes and SEO meta description,FIXED,"Added id/name attributes, descriptive file input label, and meta description in frontend/index.html"
+DEF-06,P2,frontend/package.json,npm audit flagged 2 dev/build vulnerabilities (vite <=6.4.5 critical, esbuild <=0.24.2 moderate),OPEN,"Requires semver-major upgrade to vite@8.4.6; deferred to avoid breaking changes"
+DEF-07,P2,ml/scripts/extract_embeddings_v2.py,v2 Derm Foundation & DermLIP embeddings + eval_v2_open_set.py not yet executed,BLOCKED,"Requires accepting gated Hugging Face model terms for google/derm-foundation + Colab T4 run"

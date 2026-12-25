@@ -118,9 +118,10 @@ def scale_collection(ds_id: str, cfg: dict, target_override: int | None, seen_ha
 
     df = pd.DataFrame(clean_rows)
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
-    _tr, te = next(splitter.split(df, groups=df["lesion_id"]))
+    _tr, te = next(splitter.split(df, groups=df["patient_id"]))
     df["split"] = "train"
     df.loc[te, "split"] = "test"
+    assert len(set(df[df["split"] == "train"]["patient_id"]) & set(df[df["split"] == "test"]["patient_id"])) == 0
     assert len(set(df[df["split"] == "train"]["lesion_id"]) & set(df[df["split"] == "test"]["lesion_id"])) == 0
 
     manifest_path = Path("data") / f"{ds_id}_split_manifest.csv"

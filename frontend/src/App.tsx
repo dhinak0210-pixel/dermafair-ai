@@ -390,7 +390,7 @@ export default function App() {
 
               <div>
                 <label htmlFor="lesion-upload" className="block text-xs text-slate-400 mb-1">
-                  Supported Formats: JPG, JPEG, PNG, WebP (max 10 MB)
+                  Upload skin lesion image (JPG, JPEG, PNG, WebP, max 10 MB)
                 </label>
                 <input
                   id="lesion-upload"
@@ -410,8 +410,10 @@ export default function App() {
                 />
               )}
 
-              <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
+              <label htmlFor="consent-research-review" className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
                 <input
+                  id="consent-research-review"
+                  name="consent_research_review"
                   type="checkbox"
                   checked={consentResearchReview}
                   onChange={(e) => setConsentResearchReview(e.target.checked)}
@@ -602,13 +604,15 @@ export default function App() {
               <h2 className="text-base font-semibold">
                 Skin-Tone Subgroup Fairness ({activeFairness?.architecture ?? 'N/A'})
               </h2>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto min-w-0">
                 {fairnessModels.length > 0 && (
                   <select
+                    id="fairness-model-select"
+                    name="fairness_model"
                     aria-label="Select evaluated model for fairness"
                     value={selectedFairnessIdx}
                     onChange={(e) => setSelectedFairnessIdx(Number(e.target.value))}
-                    className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs"
+                    className="w-full sm:w-auto max-w-full min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs"
                   >
                     {fairnessModels.map((m, idx) => (
                       <option key={`${m.architecture}-${idx}`} value={idx}>

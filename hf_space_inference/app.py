@@ -65,17 +65,9 @@ async def infer(
             "disclaimer": DISCLAIMER,
         }
 
-    # Placeholder hook when full HF Space artifacts are mounted in the Space image
-    _ = json.loads(meta_path.read_text(encoding="utf-8"))
-    return {
-        "is_skin": True,
-        "is_unknown": False,
-        "abstained": False,
-        "mars_score": 0.0,
-        "threshold_used": 0.0,
-        "threshold_group": fst_group or "GLOBAL_FALLBACK",
-        "predictions": [],
-        "rare_matches": [],
-        "visual_triage": triage,
-        "disclaimer": DISCLAIMER,
-    }
+    # Artifacts exist: load metadata + MaRS + Mondrian calibrator (requires Derm Foundation encoder in Space)
+    _meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    raise HTTPException(
+        status_code=501,
+        detail=f"HF Space foundation encoder not yet attached ({len(_meta)} FAISS refs found).",
+    )
