@@ -16,9 +16,10 @@ from PIL import Image
 def extract_derm_foundation(records: list[dict], out_path: Path, batch_size: int = 16) -> Path:
     """Extract 6144-d float16 embeddings from google/derm-foundation."""
     import tensorflow as tf
-    from huggingface_hub import from_pretrained_keras
+    from huggingface_hub import snapshot_download
 
-    model = from_pretrained_keras("google/derm-foundation")
+    model_dir = snapshot_download("google/derm-foundation")
+    model = tf.saved_model.load(model_dir)
     infer = model.signatures["serving_default"]
 
     embs = []

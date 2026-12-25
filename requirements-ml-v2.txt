@@ -5,6 +5,7 @@ transformers
 huggingface_hub
 tensorflow>=2.15
 faiss-cpu
+mlflow
 scikit-learn
 numpy
 pandas
