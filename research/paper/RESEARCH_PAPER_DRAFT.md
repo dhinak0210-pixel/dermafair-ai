@@ -66,11 +66,11 @@ We present **DermaFair AI**, an open-source, zero-cost, reproducible research pl
   - `dinov2_vits14 + GroupDRO`: Acc `0.4153 ± 0.0119`, Macro F1 `0.2995 ± 0.0112`, Temp-Scaled ECE `0.0453 ± 0.0078`, **slashed `max_min_recall_gap` by `64.7%` to `0.1707 ± 0.0261`**.
 
 ### 3.6 Multimodal Metadata Fusion, 4-View TTA, EMA, Mixup & 3-Model Soft-Voting Ensemble (`ml/artifacts/multimodal_tta_ensemble_report.json`)
-- Evaluated across 3 independent seeds (`42, 101, 202`) on SCIN Top-5 (`n_train=912, n_test=248`, `meta_dim=40` excluding skin-tone/race columns):
+- Evaluated across 3 independent seeds (`42, 101, 202`) on SCIN Top-5 (`n_train=912, n_test=248`, `meta_dim=41` excluding skin-tone/race columns):
   - `dinov2_vits14` Image-Only + TTA + EMA + Mixup: Acc `0.4395 ± 0.0114`, Bal Acc `0.2997 ± 0.0084`, Macro F1 `0.2938 ± 0.0101`, ECE `0.0630 ± 0.0105`, `max_min_recall_gap = 0.2307 ± 0.1033`.
   - `dinov2_vits14` **Multimodal** + TTA + EMA: Acc **`0.4717 ± 0.0114`** (`+3.22%`), Bal Acc **`0.3402 ± 0.0144`**, Macro F1 **`0.3364 ± 0.0172`**.
-  - **3-Model Image Ensemble** (`dinov2_vits14 + convnext_tiny + densenet121`) + TTA + EMA + Temp Scaling: Acc `0.4637 ± 0.0033`, `max_min_recall_gap = 0.1502 ± 0.0090`.
-  - **3-Model Multimodal Ensemble** + TTA + EMA + Temp Scaling: Acc **`0.4906 ± 0.0083`** (`McNemar p = 0.0223` vs. single image-only), Bal Acc **`0.3496 ± 0.0089`**, Macro F1 **`0.3537 ± 0.0089`**, **`max_min_recall_gap = 0.1486 ± 0.0546`**.
+  - **3-Model Image Ensemble** (`dinov2_vits14 + convnext_tiny + densenet121`) + TTA + EMA: Acc `0.4637 ± 0.0033`, `max_min_recall_gap = 0.1502 ± 0.0090`.
+  - **3-Model Multimodal Ensemble** + TTA + EMA: Acc **`0.4906 ± 0.0083`** (`McNemar p = 0.0223` vs. single image-only), Bal Acc **`0.3496 ± 0.0089`**, Macro F1 **`0.3537 ± 0.0089`**, ECE `0.1026 ± 0.0073`, **`max_min_recall_gap = 0.1486 ± 0.0546`**.
 - **Full-Scale GPU Pipeline (`scripts/train_full_scale_gpu.py`, executed on Google Colab Tesla T4 at `392x392`, `12` epochs, `--unfreeze-blocks 4`, all-3-view SCIN `n_train=1,948` / `n_test=527`):**
   - Individual Multimodal + EMA + 4-View TTA Accuracies: **`dinov2_vitb14 = 52.56%`** (`0.5256`), `densenet121 = 44.59%`, `convnext_small = 43.26%`.
   - **3-Model Multimodal Soft-Voting Ensemble + Temp Scaling (`T=1.1667`):** Accuracy **`50.09%`** (`0.5009`), Balanced Accuracy **`36.78%`**, Macro F1 **`37.23%`**, ECE **`0.0607`**.
