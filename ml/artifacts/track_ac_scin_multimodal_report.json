@@ -1,0 +1,70 @@
+{
+  "track": "A+C (Multimodal Metadata Fusion + Soft Multi-Rater Labels + Top-1/2/3)",
+  "backbone": "biomedclip",
+  "dataset": "scin (5-class all-3-view + clinical metadata, CC-BY-4.0)",
+  "n_train": 1729,
+  "n_val": 372,
+  "n_test": 374,
+  "top1_accuracy": 0.4599,
+  "top2_accuracy": 0.6765,
+  "top3_accuracy": 0.8503,
+  "balanced_accuracy": 0.4222,
+  "macro_f1": 0.4178,
+  "ece": 0.0785,
+  "optimal_T": 1.8749,
+  "sha256": "5f7be090ab1e13c744d6471bdb1f917b15583a6f3e9601466dd025e68bbef538",
+  "fairness": {
+    "subgroups": {
+      "FST_III_IV": {
+        "sample_count": 179,
+        "accuracy": 0.4581,
+        "accuracy_ci_95": [
+          0.3868,
+          0.5312
+        ],
+        "precision_macro": 0.4734,
+        "recall_macro": 0.4291,
+        "f1_macro": 0.4356,
+        "ece": 0.1014
+      },
+      "FST_I_II": {
+        "sample_count": 168,
+        "accuracy": 0.4345,
+        "accuracy_ci_95": [
+          0.3619,
+          0.5101
+        ],
+        "precision_macro": 0.3792,
+        "recall_macro": 0.4104,
+        "f1_macro": 0.3782,
+        "ece": 0.0528
+      },
+      "FST_V_VI": {
+        "sample_count": 20,
+        "accuracy": 0.6,
+        "accuracy_ci_95": [
+          0.3866,
+          0.7812
+        ],
+        "precision_macro": 0.625,
+        "recall_macro": 0.5208,
+        "f1_macro": 0.548,
+        "ece": 0.2974
+      },
+      "UNANNOTATED": {
+        "sample_count": 7,
+        "accuracy": 0.7143,
+        "accuracy_ci_95": [
+          0.3589,
+          0.9178
+        ],
+        "precision_macro": 0.4444,
+        "recall_macro": 0.6,
+        "f1_macro": 0.463,
+        "ece": 0.339
+      }
+    },
+    "max_min_recall_gap": 0.1896,
+    "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+  }
+}

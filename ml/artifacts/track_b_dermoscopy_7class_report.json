@@ -1,0 +1,25 @@
+{
+  "track": "B (7-Class Dermoscopy \u2014 Public ISIC Archive v2 HAM10000/BCN20000 classes)",
+  "backbone": "convnext_small",
+  "classes": [
+    "MEL",
+    "NV",
+    "BCC",
+    "AKIEC",
+    "BKL",
+    "DF",
+    "VASC"
+  ],
+  "n_train": 1761,
+  "n_val": 377,
+  "n_test": 378,
+  "top1_accuracy": 0.8439,
+  "top2_accuracy": 0.9471,
+  "top3_accuracy": 0.9894,
+  "balanced_accuracy": 0.7595,
+  "macro_f1": 0.7788,
+  "macro_roc_auc_ovr": null,
+  "ece": 0.0496,
+  "optimal_T": 0.9826,
+  "sha256": "5722be0ab7d5743463f63ddb5210363e1ffd4d1904ed12b352cd3007204126c1"
+}
