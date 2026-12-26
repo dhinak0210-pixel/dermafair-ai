@@ -58,49 +58,52 @@ def set_seed(seed: int) -> None:
 
 
 def _fetch_isic_records(max_per_class: int = 800) -> list[dict]:
-    """Fetch public dermoscopic metadata + image URLs from ISIC Archive API v2."""
+    """Fetch public dermoscopic metadata + image URLs per class from ISIC Archive API v2."""
     records: list[dict] = []
     seen_ids: set[str] = set()
     counts = {c: 0 for c in CLASSES_7}
-    next_url: str | None = f"{ISIC_API}?limit=100"
 
-    max_pages = 250
-    for _ in range(max_pages):
-        if not next_url or all(counts[c] >= max_per_class for c in CLASSES_7):
-            break
-        try:
-            with urllib.request.urlopen(next_url, timeout=30) as resp:  # nosec B310
-                data = json.loads(resp.read().decode("utf-8"))
-        except Exception:
-            break
-        for item in data.get("results", []):
-            iid = item.get("isic_id")
-            if not iid or iid in seen_ids:
-                continue
-            meta = item.get("metadata", {}).get("clinical", {})
-            acq = item.get("metadata", {}).get("acquisition", {})
-            if acq.get("image_type") and acq.get("image_type") != "dermoscopic":
-                continue
-            raw_diag = str(meta.get("diagnosis_3") or meta.get("diagnosis") or "").lower().strip()
-            cls = DIAG_TO_7.get(raw_diag)
-            if not cls or counts[cls] >= max_per_class:
-                continue
-            url = (
-                item.get("files", {}).get("thumbnail_256", {}).get("url")
-                or item.get("files", {}).get("full", {}).get("url")
-            )
-            if not url:
-                continue
-            seen_ids.add(iid)
-            counts[cls] += 1
-            records.append({
-                "isic_id": iid,
-                "label": cls,
-                "y": CLASSES_7.index(cls),
-                "url": url,
-                "attribution": item.get("attribution", ""),
-            })
-        next_url = data.get("next")
+    # Query per diagnosis so rare classes (DF, VASC, AKIEC, BCC) are populated
+    for diag_name, cls in DIAG_TO_7.items():
+        if counts[cls] >= max_per_class:
+            continue
+        q = urllib.parse.quote(f'diagnosis_3:"{diag_name}"')
+        next_url: str | None = f"{ISIC_API}?limit=100&query={q}"
+        for _ in range(30):
+            if not next_url or counts[cls] >= max_per_class:
+                break
+            if not next_url.startswith(("https://", "http://")):
+                raise ValueError(f"Unsupported URL scheme: {next_url}")
+            try:
+                with urllib.request.urlopen(next_url, timeout=30) as resp:  # nosec B310
+                    data = json.loads(resp.read().decode("utf-8"))
+            except Exception:
+                break
+            for item in data.get("results", []):
+                iid = item.get("isic_id")
+                if not iid or iid in seen_ids:
+                    continue
+                acq = item.get("metadata", {}).get("acquisition", {})
+                if acq.get("image_type") and acq.get("image_type") != "dermoscopic":
+                    continue
+                url = (
+                    item.get("files", {}).get("thumbnail_256", {}).get("url")
+                    or item.get("files", {}).get("full", {}).get("url")
+                )
+                if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+                    continue
+                seen_ids.add(iid)
+                counts[cls] += 1
+                records.append({
+                    "isic_id": iid,
+                    "label": cls,
+                    "y": CLASSES_7.index(cls),
+                    "url": url,
+                    "attribution": item.get("attribution", ""),
+                })
+                if counts[cls] >= max_per_class:
+                    break
+            next_url = data.get("next")
     return records
 
 
