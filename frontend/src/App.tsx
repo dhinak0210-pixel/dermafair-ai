@@ -320,7 +320,7 @@ export default function App() {
                 </p>
                 <p className="text-xs text-slate-400 mt-1">
                   {masterModel
-                    ? `Top-1: ${(masterModel.test_accuracy * 100).toFixed(1)}% | Top-5: ${((masterModel.test_top5_accuracy ?? 0) * 100).toFixed(1)}%`
+                    ? `Top-1: ${(masterModel.test_accuracy * 100).toFixed(1)}% | Top-5: ${masterModel.test_top5_accuracy != null ? `${(masterModel.test_top5_accuracy * 100).toFixed(1)}%` : '—'}`
                     : '—'}
                 </p>
               </div>

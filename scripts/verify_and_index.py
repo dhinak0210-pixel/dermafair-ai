@@ -53,12 +53,15 @@ def main() -> None:
     parser.add_argument("--index-dir", default="models/faiss_index")
     args = parser.parse_args()
 
+    import tempfile
+
     from ml.scripts.extract_embeddings_v2 import extract_derm_foundation
 
     def _embed_one(img_path: str) -> np.ndarray:
-        tmp = Path("/tmp/verify_one_emb.npy")
-        extract_derm_foundation([{"image_path": img_path}], tmp, batch_size=1)
-        return np.load(tmp)[0]
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td) / "verify_one_emb.npy"
+            extract_derm_foundation([{"image_path": img_path}], tmp, batch_size=1)
+            return np.load(tmp)[0]
 
     print(json.dumps(index_verified_items(_embed_one, db_path=Path(args.db), index_dir=Path(args.index_dir)), indent=2))
 
