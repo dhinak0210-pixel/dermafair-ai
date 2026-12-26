@@ -61,7 +61,7 @@ jobs:
               errors = []
               page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
               page.goto("http://127.0.0.1:5173", wait_until="networkidle")
-              for tab in ["Overview", "Image Analysis", "Fairness", "Analytics", "Datasets", "Master Model"]:
+              for tab in ["Overview", "Image Analysis", "Datasets", "Master Model"]:
                   page.get_by_role("button", name=tab).click()
               assert not errors, f"Console errors: {errors}"
               b.close()

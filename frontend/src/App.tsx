@@ -2,27 +2,15 @@ import React, { useEffect, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
-  BarChart3,
   Brain,
   CheckCircle2,
   Cpu,
   Database,
   Eye,
-  Scale,
   Upload,
 } from 'lucide-react'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 
-type Tab = 'overview' | 'analyze' | 'fairness' | 'analytics' | 'datasets' | 'master'
+type Tab = 'overview' | 'analyze' | 'datasets' | 'master'
 
 interface ModelSummary {
   architecture: string
@@ -140,27 +128,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('overview')
   const [models, setModels] = useState<ModelSummary[]>([])
   const [masterModel, setMasterModel] = useState<MasterModelInfo | null>(null)
-  const [benchmarks, setBenchmarks] = useState<Array<{
-    track: string
-    backbone: string
-    dataset?: string
-    n_test?: number
-    top1_accuracy?: number
-    top2_accuracy?: number
-    top3_accuracy?: number
-    balanced_accuracy?: number
-    macro_f1?: number
-    ece?: number
-    fairness?: { max_min_recall_gap?: number }
-  }>>([])
   const [datasets, setDatasets] = useState<DatasetRow[]>([])
-  const [fairnessModels, setFairnessModels] = useState<FairnessModel[]>([])
-  const [selectedFairnessIdx, setSelectedFairnessIdx] = useState(0)
-  const [analytics, setAnalytics] = useState<{
-    comparison: Array<{ name: string; top1: number; balanced_acc: number; macro_f1: number; top2?: number | null; top3?: number | null; ece?: number | null }>
-    calibration: Array<{ subgroup: string; ece: number; sample_count: number; low_power: boolean }>
-    max_min_recall_gap?: number | null
-  } | null>(null)
 
   const [apiLoading, setApiLoading] = useState(true)
   const [apiError, setApiError] = useState<string | null>(null)
@@ -178,37 +146,23 @@ export default function App() {
       setApiLoading(true)
       setApiError(null)
       try {
-        const [ovRes, mmRes, dsRes, frRes, anRes] = await Promise.all([
+        const [ovRes, mmRes, dsRes] = await Promise.all([
           fetch('/api/v1/overview'),
           fetch('/api/v1/master-model'),
           fetch('/api/v1/datasets'),
-          fetch('/api/v1/fairness'),
-          fetch('/api/v1/analytics'),
         ])
-        if (!ovRes.ok || !mmRes.ok || !dsRes.ok || !frRes.ok) {
+        if (!ovRes.ok || !mmRes.ok || !dsRes.ok) {
           throw new Error('One or more backend API endpoints returned an error.')
         }
-        const [ov, mm, ds, fr] = await Promise.all([
+        const [ov, mm, ds] = await Promise.all([
           ovRes.json(),
           mmRes.json(),
           dsRes.json(),
-          frRes.json(),
         ])
         if (cancelled) return
         setModels(ov.models ?? [])
         setMasterModel(mm.master_model ?? null)
-        setBenchmarks(mm.benchmarks ?? [])
         setDatasets(ds.datasets ?? [])
-        const frList: FairnessModel[] = fr.models ?? []
-        setFairnessModels(frList)
-        // Prefer SCIN 3-FST model in fairness view if available
-        const scinIdx = frList.findIndex(
-          (m) => m.dataset.includes('scin') && Object.keys(m.fairness.subgroups).length >= 2,
-        )
-        if (scinIdx >= 0) setSelectedFairnessIdx(scinIdx)
-        if (anRes.ok) {
-          setAnalytics(await anRes.json())
-        }
       } catch {
         if (!cancelled) {
           setApiError(
@@ -258,16 +212,6 @@ export default function App() {
     }
   }
 
-  const activeFairness = fairnessModels[selectedFairnessIdx] ?? fairnessModels[0]
-  const fairnessChartData = activeFairness
-    ? Object.entries(activeFairness.fairness.subgroups).map(([group, m]) => ({
-        group: `${group} (n=${m.sample_count})`,
-        accuracy: m.accuracy,
-        recall: m.recall_macro,
-        ece: m.ece,
-      }))
-    : []
-
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       {/* Medical Disclaimer Banner */}
@@ -294,8 +238,6 @@ export default function App() {
               [
                 ['overview', 'Overview', Activity],
                 ['analyze', 'Image Analysis', Upload],
-                ['fairness', 'Fairness', Scale],
-                ['analytics', 'Analytics', BarChart3],
                 ['datasets', 'Datasets', Database],
                 ['master', 'Master Model', Cpu],
               ] as const
@@ -623,89 +565,6 @@ export default function App() {
           </section>
         )}
 
-        {tab === 'fairness' && (
-          <section className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-semibold">
-                Skin-Tone Subgroup Fairness ({activeFairness?.architecture ?? 'N/A'})
-              </h2>
-              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto min-w-0">
-                {fairnessModels.length > 0 && (
-                  <select
-                    id="fairness-model-select"
-                    name="fairness_model"
-                    aria-label="Select evaluated model for fairness"
-                    value={selectedFairnessIdx}
-                    onChange={(e) => setSelectedFairnessIdx(Number(e.target.value))}
-                    className="w-full sm:w-auto max-w-full min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs"
-                  >
-                    {fairnessModels.map((m, idx) => (
-                      <option key={`${m.architecture}-${idx}`} value={idx}>
-                        {m.architecture} ({m.dataset})
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {activeFairness && (
-                  <span className="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">
-                    Max-Min Recall Gap: {activeFairness.fairness.max_min_recall_gap}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {fairnessChartData.length === 0 ? (
-              <p className="text-sm text-slate-400">No subgroup fairness annotations available.</p>
-            ) : (
-              <>
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={fairnessChartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                      <XAxis dataKey="group" stroke="#94a3b8" />
-                      <YAxis stroke="#94a3b8" domain={[0, 1]} />
-                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155' }} />
-                      <Legend />
-                      <Bar dataKey="accuracy" name="Accuracy" fill="#22d3ee" />
-                      <Bar dataKey="recall" name="Macro Recall" fill="#818cf8" />
-                      <Bar dataKey="ece" name="ECE (lower=better)" fill="#f59e0b" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left">
-                    <thead className="text-xs text-slate-400 border-b border-slate-800">
-                      <tr>
-                        <th className="py-2 pr-4">Subgroup</th>
-                        <th className="py-2 pr-4">Samples</th>
-                        <th className="py-2 pr-4">Accuracy (95% Wilson CI)</th>
-                        <th className="py-2 pr-4">Macro Recall</th>
-                        <th className="py-2 pr-4">Macro F1</th>
-                        <th className="py-2 pr-4">ECE</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800">
-                      {Object.entries(activeFairness.fairness.subgroups).map(([grp, m]) => (
-                        <tr key={grp}>
-                          <td className="py-2 pr-4 font-mono text-cyan-300">{grp}</td>
-                          <td className="py-2 pr-4">{m.sample_count}</td>
-                          <td className="py-2 pr-4">
-                            {(m.accuracy * 100).toFixed(1)}% ({(m.accuracy_ci_95[0] * 100).toFixed(1)}%–{(m.accuracy_ci_95[1] * 100).toFixed(1)}%)
-                          </td>
-                          <td className="py-2 pr-4">{(m.recall_macro * 100).toFixed(1)}%</td>
-                          <td className="py-2 pr-4">{(m.f1_macro * 100).toFixed(1)}%</td>
-                          <td className="py-2 pr-4">{m.ece.toFixed(4)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </section>
-        )}
-
         {tab === 'datasets' && (
           <section className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
             <h2 className="text-base font-semibold">Registered Datasets & Provenance</h2>
@@ -738,82 +597,6 @@ export default function App() {
           </section>
         )}
 
-        {tab === 'analytics' && (
-          <section className="space-y-6">
-            <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
-              <div>
-                <h2 className="text-base font-semibold">Model Performance & Benchmark Comparison</h2>
-                <p className="text-xs text-slate-400">
-                  Real held-out metrics from the deployed Master Model and Colab T4 experiments (Top-1, Balanced Acc, Macro F1 in %).
-                </p>
-              </div>
-              {analytics && analytics.comparison.length > 0 ? (
-                <div className="h-72 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analytics.comparison}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                      <XAxis dataKey="name" stroke="#94a3b8" tick={{ fontSize: 11 }} />
-                      <YAxis domain={[0, 100]} stroke="#94a3b8" tick={{ fontSize: 11 }} />
-                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', fontSize: 12 }} />
-                      <Legend />
-                      <Bar dataKey="top1" name="Top-1 %" fill="#22d3ee" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="balanced_acc" name="Balanced Acc %" fill="#34d399" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="macro_f1" name="Macro F1 %" fill="#a78bfa" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : (
-                <p className="text-sm text-slate-400">No analytics comparison data available.</p>
-              )}
-            </div>
-
-            <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-base font-semibold">Subgroup Calibration Error (ECE — lower is better)</h2>
-                  <p className="text-xs text-slate-400">Subgroups with n &lt; 30 are flagged as underpowered with wider confidence intervals.</p>
-                </div>
-                {analytics?.max_min_recall_gap != null && (
-                  <span className="px-2.5 py-1 rounded bg-slate-800 text-xs text-cyan-300 font-mono">
-                    Max-Min Recall Gap: {analytics.max_min_recall_gap.toFixed(4)}
-                  </span>
-                )}
-              </div>
-              {analytics && analytics.calibration.length > 0 ? (
-                <>
-                  <div className="h-64 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={analytics.calibration}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                        <XAxis dataKey="subgroup" stroke="#94a3b8" tick={{ fontSize: 11 }} />
-                        <YAxis stroke="#94a3b8" tick={{ fontSize: 11 }} />
-                        <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', fontSize: 12 }} />
-                        <Bar dataKey="ece" name="ECE" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    {analytics.calibration.map((c) => (
-                      <span
-                        key={c.subgroup}
-                        className={`px-2.5 py-1 rounded border ${
-                          c.low_power
-                            ? 'bg-amber-950/50 border-amber-700/60 text-amber-300'
-                            : 'bg-slate-950 border-slate-800 text-slate-300'
-                        }`}
-                      >
-                        {c.subgroup}: n={c.sample_count} (ECE {c.ece}){c.low_power ? ' — low power' : ''}
-                      </span>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <p className="text-sm text-slate-400">No calibration data available.</p>
-              )}
-            </div>
-          </section>
-        )}
-
         {tab === 'master' && (
           <section className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
             <h2 className="text-base font-semibold">Master Model Card & Verification Metrics</h2>
@@ -837,30 +620,6 @@ export default function App() {
                   <p><span className="text-slate-400">Macro F1:</span> {(masterModel.test_macro_f1 * 100).toFixed(2)}%</p>
                   <p><span className="text-slate-400">ECE (Calibration):</span> {masterModel.test_ece ?? '—'}</p>
                   <p><span className="text-slate-400">OOD Energy Threshold (p95):</span> {masterModel.ood_energy_threshold_p95 ?? '—'}</p>
-                </div>
-              </div>
-            )}
-            {benchmarks.length > 0 && (
-              <div className="pt-4 border-t border-slate-800 space-y-3">
-                <h3 className="text-sm font-semibold text-cyan-300">Verified Colab T4 Research Benchmarks (Reference Only)</h3>
-                <div className="grid md:grid-cols-2 gap-4 text-sm">
-                  {benchmarks.map((b, i) => (
-                    <div key={i} className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
-                      <p className="font-medium text-slate-100">{b.track}</p>
-                      <p className="text-xs text-slate-400">Backbone: <span className="font-mono text-slate-200">{b.backbone}</span>{b.n_test != null ? ` | Test n=${b.n_test}` : ''}</p>
-                      <p className="text-xs text-slate-300">
-                        Top-1: <span className="text-emerald-400">{b.top1_accuracy != null ? `${(b.top1_accuracy * 100).toFixed(2)}%` : '—'}</span>
-                        {' | '}Top-2: <span className="text-cyan-300">{b.top2_accuracy != null ? `${(b.top2_accuracy * 100).toFixed(2)}%` : '—'}</span>
-                        {' | '}Top-3: <span className="text-cyan-300">{b.top3_accuracy != null ? `${(b.top3_accuracy * 100).toFixed(2)}%` : '—'}</span>
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        Bal Acc: {b.balanced_accuracy != null ? `${(b.balanced_accuracy * 100).toFixed(2)}%` : '—'}
-                        {' | '}Macro F1: {b.macro_f1 != null ? `${(b.macro_f1 * 100).toFixed(2)}%` : '—'}
-                        {' | '}ECE: {b.ece ?? '—'}
-                        {b.fairness?.max_min_recall_gap != null ? ` | Recall Gap: ${b.fairness.max_min_recall_gap}` : ''}
-                      </p>
-                    </div>
-                  ))}
                 </div>
               </div>
             )}
