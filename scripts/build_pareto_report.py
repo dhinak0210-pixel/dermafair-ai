@@ -148,8 +148,10 @@ def main() -> None:
             "## Intersectional (`FST × Disease`) & Ablation Note",
             report["intersectional_status"],
             "",
-            "To run the controlled **Standard KD (`--fair-lambda 0.0`) vs. DermaFair-KD (`--fair-lambda 0.25`)** "
-            "multi-seed ablation on Colab T4, use `scripts/distill_5class_master.py` with `--fair-lambda` and `--seed`.",
+            (
+                "To run the controlled **Standard KD (`--fair-lambda 0.0`) vs. DermaFair-KD (`--fair-lambda 0.25`)** "
+                "multi-seed ablation on Colab T4, use `scripts/distill_5class_master.py` with `--fair-lambda` and `--seed`."
+            ),
             "",
         ]
     )

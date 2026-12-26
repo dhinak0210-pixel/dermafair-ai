@@ -168,18 +168,6 @@ def get_fairness_report():
         }
         for m in summary.get("models", [])
     ]
-    scin_path = Path(settings.MODEL_ARTIFACTS_DIR) / "scin_evaluation_summary.json"
-    if scin_path.exists():
-        scin_data = json.loads(scin_path.read_text(encoding="utf-8"))
-        for m in scin_data.get("models", []):
-            models_out.append(
-                {
-                    "architecture": m["architecture"],
-                    "dataset": m["dataset"],
-                    "is_synthetic": m["is_synthetic"],
-                    "fairness": m["fairness"],
-                }
-            )
     return {"disclaimer": DISCLAIMER, "models": models_out}
 
 

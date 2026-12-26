@@ -487,7 +487,7 @@ def main() -> None:
         "dataset": "scin (5-class all-3-view distilled, CC-BY-4.0)",
         "is_synthetic": False,
         "img_size": args.student_img_size,
-        "test_samples": int(len(y_te_s)),
+        "test_samples": len(y_te_s),
         "test_accuracy": round(float(accuracy_score(y_te_s, te_preds)), 4),
         "test_balanced_accuracy": round(float(balanced_accuracy_score(y_te_s, te_preds)), 4),
         "test_macro_f1": round(float(f1_score(y_te_s, te_preds, average="macro", zero_division=0)), 4),
