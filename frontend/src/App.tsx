@@ -2,12 +2,19 @@ import React, { useEffect, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   Brain,
+  Check,
   CheckCircle2,
+  Copy,
   Cpu,
   Database,
   Eye,
+  Loader2,
+  Search,
+  ShieldCheck,
   Upload,
+  X,
 } from 'lucide-react'
 
 type Tab = 'overview' | 'analyze' | 'datasets' | 'master'
@@ -41,6 +48,7 @@ interface MasterModelInfo {
   test_ece?: number
   ood_energy_threshold_p95?: number
   model_size_mb: number
+  sha256?: string
 }
 
 interface DatasetRow {
@@ -52,28 +60,6 @@ interface DatasetRow {
   skin_tone_annotations: string
   license: string
   download_status: string
-}
-
-interface FairnessModel {
-  architecture: string
-  dataset: string
-  is_synthetic: boolean
-  fairness: {
-    max_min_recall_gap: number
-    note?: string
-    subgroups: Record<
-      string,
-      {
-        sample_count: number
-        accuracy: number
-        accuracy_ci_95: [number, number]
-        precision_macro: number
-        recall_macro: number
-        f1_macro: number
-        ece: number
-      }
-    >
-  }
 }
 
 interface PredictionResult {
@@ -129,6 +115,9 @@ export default function App() {
   const [models, setModels] = useState<ModelSummary[]>([])
   const [masterModel, setMasterModel] = useState<MasterModelInfo | null>(null)
   const [datasets, setDatasets] = useState<DatasetRow[]>([])
+  const [datasetQuery, setDatasetQuery] = useState('')
+  const [dragActive, setDragActive] = useState(false)
+  const [copiedSha, setCopiedSha] = useState(false)
 
   const [apiLoading, setApiLoading] = useState(true)
   const [apiError, setApiError] = useState<string | null>(null)
@@ -179,13 +168,34 @@ export default function App() {
     }
   }, [])
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0] ?? null
+  const selectFile = (f: File | null) => {
     setFile(f)
     setPrediction(null)
     setPredictError(null)
-    if (f) setPreviewUrl(URL.createObjectURL(f))
+    setPreviewUrl(f ? URL.createObjectURL(f) : null)
   }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    selectFile(e.target.files?.[0] ?? null)
+  }
+
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault()
+    setDragActive(false)
+    const f = e.dataTransfer.files?.[0] ?? null
+    if (f) selectFile(f)
+  }
+
+  const filteredDatasets = datasets.filter((d) => {
+    const q = datasetQuery.trim().toLowerCase()
+    if (!q) return true
+    return (
+      d.name.toLowerCase().includes(q) ||
+      d.modality.toLowerCase().includes(q) ||
+      d.license.toLowerCase().includes(q) ||
+      d.download_status.toLowerCase().includes(q)
+    )
+  })
 
   const handlePredict = async () => {
     if (!file) return
@@ -213,27 +223,47 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen bg-slate-950 text-slate-100 bg-[radial-gradient(ellipse_at_top,_rgba(6,182,212,0.08),transparent_55%)]">
       {/* Medical Disclaimer Banner */}
-      <div className="bg-amber-950/70 border-b border-amber-700/50 px-4 py-2.5 text-xs text-amber-200 flex items-center gap-2 justify-center">
+      <div className="bg-amber-950/70 border-b border-amber-700/50 px-4 py-2 text-xs text-amber-200 flex items-center gap-2 justify-center text-center">
         <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
         <span>{DISCLAIMER}</span>
       </div>
 
       {/* Header */}
-      <header className="border-b border-slate-800 bg-slate-900/60 backdrop-blur">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+      <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-900/80 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Brain className="w-7 h-7 text-cyan-400" />
+            <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20">
+              <Brain className="w-6 h-6 text-cyan-400" />
+            </div>
             <div>
-              <h1 className="text-lg font-semibold tracking-tight">DermaFair AI</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-semibold tracking-tight">DermaFair AI</h1>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                    apiError
+                      ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                      : apiLoading
+                        ? 'bg-slate-800 border-slate-700 text-slate-300'
+                        : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      apiError ? 'bg-rose-400' : apiLoading ? 'bg-slate-400 animate-pulse' : 'bg-emerald-400'
+                    }`}
+                  />
+                  {apiError ? 'Offline' : apiLoading ? 'Connecting' : `Live · ${masterModel?.num_classes ?? 5} classes`}
+                </span>
+              </div>
               <p className="text-xs text-slate-400">
-                Multimodal Skin Disease Classification & Fairness Intelligence (Research Prototype)
+                Multimodal Skin Disease Classification &amp; Fairness Intelligence (Research Prototype)
               </p>
             </div>
           </div>
 
-          <nav className="flex flex-wrap gap-2" aria-label="Primary">
+          <nav className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-slate-950/70 border border-slate-800/80" aria-label="Primary">
             {(
               [
                 ['overview', 'Overview', Activity],
@@ -247,8 +277,8 @@ export default function App() {
                 onClick={() => setTab(id)}
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition ${
                   tab === id
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 border border-transparent'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -261,41 +291,63 @@ export default function App() {
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
         {apiError && (
-          <div className="p-4 rounded-xl bg-rose-950/60 border border-rose-700/50 text-sm text-rose-200">
-            {apiError}
+          <div className="p-4 rounded-xl bg-rose-950/60 border border-rose-700/50 text-sm text-rose-200 flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+            <span>{apiError}</span>
           </div>
         )}
 
         {tab === 'overview' && (
           <section className="space-y-6">
+            <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/30 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-xs font-medium uppercase tracking-wider text-cyan-400">
+                  Zero-Cost Academic Research Platform
+                </p>
+                <h2 className="text-lg font-semibold text-slate-100">
+                  Distilled Master Model &amp; Open-Set Abstention Pipeline
+                </h2>
+                <p className="text-xs text-slate-400 max-w-2xl">
+                  Evaluates skin lesion uploads with quality checks, out-of-distribution abstention, visual severity triage, and cached NIH MedlinePlus educational summaries.
+                </p>
+              </div>
+              <button
+                onClick={() => setTab('analyze')}
+                className="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-sm font-medium text-white inline-flex items-center gap-2 transition shadow-lg shadow-cyan-950/50"
+              >
+                Analyze an Image
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
             <div className="grid md:grid-cols-3 gap-4">
-              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-                <p className="text-xs text-slate-400 uppercase">Active Platform Model</p>
-                <p className="text-xl font-bold mt-1 font-mono text-cyan-300">
+              <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition">
+                <p className="text-xs text-slate-400 uppercase tracking-wider">Active Platform Model</p>
+                <p className="text-lg font-bold mt-1.5 font-mono text-cyan-300 break-all">
                   {apiLoading ? 'Loading...' : masterModel?.master_model_name ?? 'Unavailable'}
                 </p>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-slate-400 mt-1.5">
                   {masterModel
-                    ? `${masterModel.selected_architecture} | ${masterModel.num_classes ?? '—'} classes | ${masterModel.model_size_mb} MB`
+                    ? `${masterModel.selected_architecture} · ${masterModel.num_classes ?? '—'} classes · ${masterModel.model_size_mb} MB`
                     : 'Waiting for backend'}
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-                <p className="text-xs text-slate-400 uppercase">Active Training Dataset</p>
-                <p className="text-xl font-bold mt-1 font-mono text-emerald-300">
+              <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition">
+                <p className="text-xs text-slate-400 uppercase tracking-wider">Active Training Dataset</p>
+                <p className="text-lg font-bold mt-1.5 font-mono text-emerald-300">
                   {apiLoading ? 'Loading...' : masterModel?.dataset ?? 'Unavailable'}
                 </p>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-slate-400 mt-1.5">
                   {masterModel
                     ? `Top-1: ${(masterModel.test_accuracy * 100).toFixed(1)}% | Top-5: ${masterModel.test_top5_accuracy != null ? `${(masterModel.test_top5_accuracy * 100).toFixed(1)}%` : '—'}`
                     : '—'}
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-                <p className="text-xs text-slate-400 uppercase">Registered Datasets</p>
-                <p className="text-2xl font-bold mt-1">{apiLoading ? '—' : datasets.length}</p>
-                <p className="text-xs text-slate-400 mt-1">
-                  Public dermatology & fairness benchmarks
+              <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition">
+                <p className="text-xs text-slate-400 uppercase tracking-wider">Registered Datasets</p>
+                <p className="text-2xl font-bold mt-1.5 text-slate-100">{apiLoading ? '—' : datasets.length}</p>
+                <p className="text-xs text-slate-400 mt-1.5">
+                  Public dermatology &amp; fairness benchmarks
                 </p>
               </div>
             </div>
@@ -356,25 +408,63 @@ export default function App() {
               </div>
 
               <div>
-                <label htmlFor="lesion-upload" className="block text-xs text-slate-400 mb-1">
+                <span className="block text-xs text-slate-400 mb-1.5">
                   Upload skin lesion image (JPG, JPEG, PNG, WebP, max 10 MB)
+                </span>
+                <label
+                  htmlFor="lesion-upload"
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragActive(true)
+                  }}
+                  onDragLeave={() => setDragActive(false)}
+                  onDrop={handleDrop}
+                  className={`flex flex-col items-center justify-center p-5 rounded-xl border-2 border-dashed cursor-pointer transition text-center ${
+                    dragActive
+                      ? 'border-cyan-400 bg-cyan-950/30'
+                      : 'border-slate-700 bg-slate-950/60 hover:border-cyan-500/60 hover:bg-slate-950'
+                  }`}
+                >
+                  <Upload className="w-6 h-6 text-cyan-400 mb-2" />
+                  <span className="text-sm font-medium text-slate-200">
+                    Click to choose or drag &amp; drop an image
+                  </span>
+                  <span className="text-xs text-slate-400 mt-0.5">
+                    JPG, JPEG, PNG, or WebP up to 10 MB
+                  </span>
+                  <input
+                    id="lesion-upload"
+                    name="file"
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    onChange={handleFileChange}
+                    className="sr-only"
+                  />
                 </label>
-                <input
-                  id="lesion-upload"
-                  name="file"
-                  type="file"
-                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                  onChange={handleFileChange}
-                  className="block w-full text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-cyan-600 file:text-white hover:file:bg-cyan-500"
-                />
               </div>
 
-              {previewUrl && (
-                <img
-                  src={previewUrl}
-                  alt="Uploaded skin lesion preview"
-                  className="w-48 h-48 object-cover rounded-lg border border-slate-700"
-                />
+              {previewUrl && file && (
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <img
+                    src={previewUrl}
+                    alt="Uploaded skin lesion preview"
+                    className="w-20 h-20 object-cover rounded-lg border border-slate-700 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-mono text-slate-200 truncate">{file.name}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      {(file.size / 1024).toFixed(1)} KB · Ready for inference
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => selectFile(null)}
+                    aria-label="Clear selected image"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               )}
 
               <label htmlFor="consent-research-review" className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
@@ -394,22 +484,35 @@ export default function App() {
               <button
                 onClick={handlePredict}
                 disabled={!file || predictLoading}
-                className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-sm font-medium"
+                className="w-full justify-center px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-sm font-medium inline-flex items-center gap-2 transition"
               >
-                {predictLoading ? 'Analyzing...' : 'Run Experimental Analysis'}
+                {predictLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {predictLoading ? 'Running Experimental Analysis...' : 'Run Experimental Analysis'}
               </button>
 
-              {predictError && <p className="text-sm text-rose-400">{predictError}</p>}
+              {predictError && (
+                <div className="p-3 rounded-lg bg-rose-950/60 border border-rose-700/50 text-xs text-rose-300">
+                  {predictError}
+                </div>
+              )}
             </div>
 
             <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
               <h2 className="text-base font-semibold flex items-center gap-2">
                 <Eye className="w-4 h-4 text-cyan-400" />
-                Prediction & Reliability Explanation
+                Prediction &amp; Reliability Explanation
               </h2>
 
               {!prediction ? (
-                <p className="text-sm text-slate-400">Upload an image and run analysis to view results.</p>
+                <div className="p-5 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-3 text-xs text-slate-400">
+                  <p className="text-sm font-medium text-slate-300">Upload an image to run the pipeline:</p>
+                  <ul className="space-y-1.5 list-disc list-inside">
+                    <li>Image resolution, brightness &amp; blur quality check</li>
+                    <li>Out-of-distribution (OOD) energy &amp; entropy abstention gate</li>
+                    <li>Top differential class probabilities</li>
+                    <li>Visual severity triage &amp; NIH MedlinePlus educational reference</li>
+                  </ul>
+                </div>
               ) : !prediction.model_available ? (
                 <p className="text-sm text-amber-300">{prediction.message}</p>
               ) : (
@@ -567,7 +670,22 @@ export default function App() {
 
         {tab === 'datasets' && (
           <section className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
-            <h2 className="text-base font-semibold">Registered Datasets & Provenance</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-semibold">
+                Registered Datasets &amp; Provenance ({filteredDatasets.length})
+              </h2>
+              <div className="relative w-full sm:w-64">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={datasetQuery}
+                  onChange={(e) => setDatasetQuery(e.target.value)}
+                  placeholder="Filter by name, modality, license..."
+                  aria-label="Filter datasets"
+                  className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="text-xs text-slate-400 border-b border-slate-800">
@@ -581,14 +699,18 @@ export default function App() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800">
-                  {datasets.map((d) => (
-                    <tr key={d.dataset_id}>
+                  {filteredDatasets.map((d) => (
+                    <tr key={d.dataset_id} className="hover:bg-slate-950/60 transition">
                       <td className="py-2.5 pr-4 font-medium text-cyan-300">{d.name}</td>
                       <td className="py-2.5 pr-4">{d.modality}</td>
                       <td className="py-2.5 pr-4">{d.approx_images}</td>
                       <td className="py-2.5 pr-4">{d.skin_tone_annotations}</td>
-                      <td className="py-2.5 pr-4">{d.license}</td>
-                      <td className="py-2.5 pr-4 font-mono text-xs">{d.download_status}</td>
+                      <td className="py-2.5 pr-4 text-xs">{d.license}</td>
+                      <td className="py-2.5 pr-4 font-mono text-[11px]">
+                        <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                          {d.download_status}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -599,7 +721,26 @@ export default function App() {
 
         {tab === 'master' && (
           <section className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
-            <h2 className="text-base font-semibold">Master Model Card & Verification Metrics</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-cyan-400" />
+                Master Model Card &amp; Verification Metrics
+              </h2>
+              {masterModel?.sha256 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(masterModel.sha256 ?? '')
+                    setCopiedSha(true)
+                    setTimeout(() => setCopiedSha(false), 1800)
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300"
+                >
+                  {copiedSha ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
+                  {copiedSha ? 'SHA-256 Copied' : `SHA-256: ${masterModel.sha256.slice(0, 12)}...`}
+                </button>
+              )}
+            </div>
             {!masterModel ? (
               <p className="text-sm text-slate-400">Master model metadata not loaded.</p>
             ) : (
