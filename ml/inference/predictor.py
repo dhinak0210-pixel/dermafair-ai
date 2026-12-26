@@ -1,4 +1,5 @@
 import gc
+import json
 import math
 import os
 import re
@@ -141,6 +142,25 @@ def run_inference(
         gradcam_b64 = generate_gradcam_base64(model, tensor, img, target_class=pred_idx)
     gc.collect()
 
+    from ml.ood.conformal import MondrianConformalCalibrator
+
+    cfg_path = ckpt_path.parent / "model_config.json"
+    conformal_cfg = None
+    if cfg_path.exists():
+        conformal_cfg = json.loads(cfg_path.read_text(encoding="utf-8")).get("conformal")
+    if isinstance(conformal_cfg, dict) and "global_q_hat" in conformal_cfg:
+        calibrator = MondrianConformalCalibrator(
+            alpha=float(conformal_cfg.get("alpha", 0.10)),
+            global_q_hat=float(conformal_cfg["global_q_hat"]),
+            group_q_hats={k: float(v) for k, v in (conformal_cfg.get("group_q_hats") or {}).items()},
+            group_counts={k: int(v) for k, v in (conformal_cfg.get("group_counts") or {}).items()},
+        )
+        conformal_calibrated = True
+    else:
+        calibrator = MondrianConformalCalibrator(alpha=0.10, global_q_hat=0.85)
+        conformal_calibrated = False
+    pred_set, q_hat_used, q_source = calibrator.predict_set(np.asarray(probs), classes, group=None)
+
     return {
         "valid": True,
         "model_available": True,
@@ -148,6 +168,13 @@ def run_inference(
         "known_classes_count": len(classes),
         "predicted_class": "Unknown / Out-of-Distribution" if is_unknown else classes[pred_idx],
         "top_candidate": classes[pred_idx],
+        "prediction_set": pred_set,
+        "conformal_meta": {
+            "calibrated": conformal_calibrated,
+            "target_coverage": round(1.0 - calibrator.alpha, 4),
+            "q_hat": q_hat_used,
+            "source": q_source,
+        },
         "is_unknown": is_unknown,
         "ood_score": round(ood_energy, 4),
         "confidence": round(confidence, 4),

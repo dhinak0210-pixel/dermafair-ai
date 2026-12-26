@@ -288,9 +288,15 @@ def distill_student_densenet121(
     lr: float = 3e-4,
     alpha: float = 0.6,
     kd_temp: float = 3.0,
+    fair_lambda: float = 0.0,
+    dro_eta: float = 0.05,
     device: str = "cuda",
     seed: int = 42,
 ):
+    """Train compact DenseNet121 student with DermaFair-KD composite objective:
+    L_total = (1 - alpha) * L_CE + alpha * L_KD + fair_lambda * L_fair (GroupDRO).
+    Setting fair_lambda=0.0 reproduces standard knowledge distillation baseline.
+    """
     set_seed(seed)
     student = densenet121(weights=DenseNet121_Weights.DEFAULT)
     student.classifier = nn.Linear(student.classifier.in_features, num_classes)
@@ -302,11 +308,14 @@ def distill_student_densenet121(
     scaler = torch.amp.GradScaler("cuda", enabled=device.startswith("cuda"))
 
     t_probs_tensor = torch.tensor(teacher_train_probs, dtype=torch.float32)
+    group_names = ["FST_I_II", "FST_III_IV", "FST_V_VI", "UNANNOTATED"]
+    g_to_idx = {g: i for i, g in enumerate(group_names)}
+    q_weights = torch.ones(len(group_names), device=device) / len(group_names)
 
     for _ in range(epochs):
         student.train()
         offset = 0
-        for imgs, _, y, _ in tr_loader:
+        for imgs, _, y, g in tr_loader:
             bsz = imgs.size(0)
             t_p = t_probs_tensor[offset : offset + bsz].to(device)
             offset += bsz
@@ -314,11 +323,23 @@ def distill_student_densenet121(
             opt.zero_grad()
             with torch.amp.autocast("cuda", enabled=device.startswith("cuda")):
                 logits = student(imgs)
-                ce_loss = F.cross_entropy(logits, y)
+                ce_per_sample = F.cross_entropy(logits, y, reduction="none")
+                ce_loss = ce_per_sample.mean()
                 s_log_p = F.log_softmax(logits / kd_temp, dim=1)
                 t_p_soft = F.softmax(torch.log(t_p.clamp_min(1e-8)) / kd_temp, dim=1)
                 kd_loss = F.kl_div(s_log_p, t_p_soft, reduction="batchmean") * (kd_temp ** 2)
                 loss = (1.0 - alpha) * ce_loss + alpha * kd_loss
+                if fair_lambda > 0.0:
+                    g_idx = torch.tensor([g_to_idx.get(name, 3) for name in g], dtype=torch.long, device=device)
+                    g_losses = []
+                    for gi in range(len(group_names)):
+                        mask = g_idx == gi
+                        g_losses.append(ce_per_sample[mask].mean() if mask.any() else torch.tensor(0.0, device=device))
+                    gl_t = torch.stack(g_losses)
+                    q_weights = q_weights * torch.exp(dro_eta * gl_t.detach())
+                    q_weights = q_weights / q_weights.sum().clamp_min(1e-8)
+                    fair_loss = (q_weights * gl_t).sum()
+                    loss = loss + fair_lambda * fair_loss
             scaler.scale(loss).backward()
             scaler.step(opt)
             scaler.update()
@@ -346,6 +367,9 @@ def main() -> None:
     parser.add_argument("--student-epochs", type=int, default=12)
     parser.add_argument("--unfreeze-blocks", type=int, default=4)
     parser.add_argument("--batch-size", type=int, default=24)
+    parser.add_argument("--kd-alpha", type=float, default=0.6, help="Weight on KD loss (1-alpha on CE)")
+    parser.add_argument("--fair-lambda", type=float, default=0.0, help="DermaFair-KD GroupDRO fairness weight (0.0 = standard KD)")
+    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--check-only", action="store_true")
     args = parser.parse_args()
 
@@ -417,14 +441,20 @@ def main() -> None:
     te_loader_s = DataLoader(SCINViewDataset(df_te["local_path"].tolist(), m_te, df_te["y"].values, df_te["skin_tone"].tolist(), tf_va_s),
                              batch_size=args.batch_size, shuffle=False, num_workers=2, pin_memory=True)
 
-    student, (va_logits, y_va_s, _), (te_logits, y_te_s, g_te_s) = distill_student_densenet121(
+    student, (va_logits, y_va_s, g_va_s), (te_logits, y_te_s, g_te_s) = distill_student_densenet121(
         tr_loader_s, va_loader_s, te_loader_s, teacher_train_probs, len(TOP5_CLASSES),
-        epochs=args.student_epochs, device=device, seed=42
+        epochs=args.student_epochs, alpha=args.kd_alpha, fair_lambda=args.fair_lambda, device=device, seed=args.seed
     )
 
+    from ml.ood.conformal import MondrianConformalCalibrator
+
     opt_T = fit_temperature(va_logits, y_va_s)
+    va_probs = softmax_np(va_logits / max(opt_T, 1e-3))
     te_probs = softmax_np(te_logits / max(opt_T, 1e-3))
     te_preds = te_probs.argmax(axis=1)
+
+    conformal = MondrianConformalCalibrator(alpha=0.10, min_group_size=20).fit(va_probs, y_va_s, g_va_s)
+    conformal_eval = conformal.evaluate_coverage(te_probs, y_te_s, g_te_s, TOP5_CLASSES)
 
     out_dir = Path("models/master_model")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -463,6 +493,16 @@ def main() -> None:
         "test_macro_f1": round(float(f1_score(y_te_s, te_preds, average="macro", zero_division=0)), 4),
         "test_ece": round(float(expected_calibration_error(te_probs, y_te_s)), 4),
         "optimal_T": float(opt_T),
+        "kd_alpha": args.kd_alpha,
+        "fair_lambda": args.fair_lambda,
+        "seed": args.seed,
+        "conformal": {
+            "alpha": conformal.alpha,
+            "global_q_hat": round(conformal.global_q_hat, 4),
+            "group_q_hats": {k: round(v, 4) for k, v in conformal.group_q_hats.items()},
+            "group_counts": conformal.group_counts,
+            "test_coverage": conformal_eval,
+        },
         "model_size_mb": size_mb,
         "sha256": sha256,
         "fairness": fairness,

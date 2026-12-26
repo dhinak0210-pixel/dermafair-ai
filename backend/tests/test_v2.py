@@ -140,3 +140,46 @@ def test_hf_space_infer_fallback_when_unset():
     from backend.api.routes import _try_hf_space_infer
 
     assert _try_hf_space_infer(b"png", "test.png", "FST_V_VI") is None
+
+
+def test_mondrian_conformal_prediction_and_coverage():
+    from ml.ood.conformal import MondrianConformalCalibrator
+
+    rng = np.random.default_rng(7)
+    classes = ["Eczema", "ACD", "Urticaria", "Insect Bite", "Folliculitis"]
+    n_val, n_te = 120, 60
+    y_val = rng.integers(0, len(classes), size=n_val)
+    y_te = rng.integers(0, len(classes), size=n_te)
+    val_probs = rng.dirichlet(np.ones(len(classes)), size=n_val)
+    te_probs = rng.dirichlet(np.ones(len(classes)), size=n_te)
+    # Boost true class probability so sets are informative
+    val_probs[np.arange(n_val), y_val] += 1.5
+    val_probs /= val_probs.sum(axis=1, keepdims=True)
+    te_probs[np.arange(n_te), y_te] += 1.5
+    te_probs /= te_probs.sum(axis=1, keepdims=True)
+
+    val_groups = ["FST_I_II"] * 60 + ["FST_III_IV"] * 50 + ["FST_V_VI"] * 10
+    te_groups = ["FST_I_II"] * 25 + ["FST_III_IV"] * 25 + ["FST_V_VI"] * 10
+
+    cal = MondrianConformalCalibrator(alpha=0.10, min_group_size=20).fit(val_probs, y_val, val_groups)
+    # FST_V_VI has n=10 < 20 -> must fall back to global threshold
+    assert cal.threshold_for("FST_V_VI")[1] == "global_fallback"
+    assert cal.threshold_for("FST_I_II")[1] == "mondrian:FST_I_II"
+
+    pset, _q, _src = cal.predict_set(te_probs[0], classes, group="FST_I_II")
+    assert len(pset) >= 1
+    assert set(pset).issubset(set(classes))
+
+    cov = cal.evaluate_coverage(te_probs, y_te, te_groups, classes)
+    assert cov["target_coverage"] == 0.9
+    assert 0.0 <= cov["overall_coverage"] <= 1.0
+    assert cov["overall_avg_set_size"] >= 1.0
+
+
+def test_pareto_master_report_from_real_artifacts():
+    from scripts.build_pareto_report import collect_candidates
+
+    candidates = collect_candidates()
+    assert len(candidates) >= 1
+    assert any(c["pareto_optimal"] for c in candidates)
+    assert any(c["name"] == "dermafair_master_5class_distilled_v2" for c in candidates)
