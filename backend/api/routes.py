@@ -212,6 +212,87 @@ def get_isic_public_evaluation():
     return {"available": True, **json.loads(p.read_text(encoding="utf-8"))}
 
 
+async def _read_upload_bounded(file: UploadFile, max_mb: int) -> bytes:
+    max_bytes = max_mb * 1024 * 1024
+    chunks: list[bytes] = []
+    total_bytes = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Uploaded file exceeds {max_mb} MB limit.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+@router.post("/route-mode")
+async def route_acquisition_mode(file: UploadFile = File(...)):
+    """Heuristic Dual-Mode router (dermoscopy_7class vs. scin_5class)."""
+    from ml.inference.dual_router import classify_acquisition_mode
+
+    raw = await _read_upload_bounded(file, settings.MAX_UPLOAD_SIZE_MB)
+    try:
+        return classify_acquisition_mode(raw)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Invalid or corrupted image file.") from exc
+
+
+@router.get("/analytics")
+def get_analytics_dashboard():
+    """Consolidated DL, Fairness, Calibration & Benchmark comparison analytics."""
+    summary = _load_eval_summary()
+    mm = summary.get("master_model") or {}
+    comparison = []
+    if mm:
+        comparison.append({
+            "name": "Master v2 (SCIN 5-cls)",
+            "top1": round(float(mm.get("test_accuracy") or 0.0) * 100, 2),
+            "top2": None,
+            "top3": None,
+            "balanced_acc": round(float(mm.get("test_balanced_accuracy") or 0.0) * 100, 2),
+            "macro_f1": round(float(mm.get("test_macro_f1") or 0.0) * 100, 2),
+            "ece": mm.get("test_ece"),
+        })
+    for fname, label in (
+        ("track_ac_scin_multimodal_report.json", "Track A+C (BiomedCLIP)"),
+        ("track_b_dermoscopy_7class_report.json", "Track B (ISIC Dermoscopy)"),
+    ):
+        bp = Path(settings.MODEL_ARTIFACTS_DIR) / fname
+        if bp.exists():
+            d = json.loads(bp.read_text(encoding="utf-8"))
+            comparison.append({
+                "name": label,
+                "top1": round(float(d.get("top1_accuracy") or 0.0) * 100, 2),
+                "top2": round(float(d.get("top2_accuracy") or 0.0) * 100, 2) if d.get("top2_accuracy") is not None else None,
+                "top3": round(float(d.get("top3_accuracy") or 0.0) * 100, 2) if d.get("top3_accuracy") is not None else None,
+                "balanced_acc": round(float(d.get("balanced_accuracy") or 0.0) * 100, 2),
+                "macro_f1": round(float(d.get("macro_f1") or 0.0) * 100, 2),
+                "ece": d.get("ece"),
+            })
+
+    subgroups = mm.get("fairness", {}).get("subgroups", {})
+    calibration = [
+        {
+            "subgroup": g,
+            "ece": v.get("ece", 0.0),
+            "sample_count": v.get("sample_count", 0),
+            "low_power": v.get("sample_count", 0) < 30,
+        }
+        for g, v in subgroups.items()
+    ]
+    return {
+        "disclaimer": DISCLAIMER,
+        "comparison": comparison,
+        "calibration": calibration,
+        "max_min_recall_gap": mm.get("fairness", {}).get("max_min_recall_gap"),
+    }
+
+
 @router.get("/research")
 def list_research_references(db: Session = Depends(get_db)):
     refs = db.query(ResearchReference).all()

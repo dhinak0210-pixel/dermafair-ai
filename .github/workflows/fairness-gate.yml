@@ -1,0 +1,37 @@
+name: Fairness Gate Check
+
+on:
+  pull_request:
+    paths:
+      - "models/**"
+      - "ml/artifacts/**"
+      - "ml/fairness/**"
+  push:
+    branches: [main]
+    paths:
+      - "models/**"
+      - "ml/artifacts/**"
+
+permissions:
+  contents: read
+
+jobs:
+  fairness-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify master model config and fairness metadata
+        run: |
+          python3 -c "
+          import json, pathlib
+          cfg = json.loads(pathlib.Path('models/master_model/model_config.json').read_text())
+          gap = cfg.get('fairness', {}).get('max_min_recall_gap')
+          assert gap is not None, 'Missing fairness max_min_recall_gap'
+          assert gap <= 0.25, f'Fairness recall gap regressed: {gap} > 0.25'
+          print('Fairness gate passed. Recall gap:', gap)
+          "
+      - name: Generate digest
+        run: python3 -m scripts.generate_drift_digest >> "$GITHUB_STEP_SUMMARY"

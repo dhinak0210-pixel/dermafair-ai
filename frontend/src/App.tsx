@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
+  BarChart3,
   Brain,
   CheckCircle2,
   Cpu,
@@ -21,7 +22,7 @@ import {
   YAxis,
 } from 'recharts'
 
-type Tab = 'overview' | 'analyze' | 'fairness' | 'datasets' | 'master'
+type Tab = 'overview' | 'analyze' | 'fairness' | 'analytics' | 'datasets' | 'master'
 
 interface ModelSummary {
   architecture: string
@@ -155,6 +156,11 @@ export default function App() {
   const [datasets, setDatasets] = useState<DatasetRow[]>([])
   const [fairnessModels, setFairnessModels] = useState<FairnessModel[]>([])
   const [selectedFairnessIdx, setSelectedFairnessIdx] = useState(0)
+  const [analytics, setAnalytics] = useState<{
+    comparison: Array<{ name: string; top1: number; balanced_acc: number; macro_f1: number; top2?: number | null; top3?: number | null; ece?: number | null }>
+    calibration: Array<{ subgroup: string; ece: number; sample_count: number; low_power: boolean }>
+    max_min_recall_gap?: number | null
+  } | null>(null)
 
   const [apiLoading, setApiLoading] = useState(true)
   const [apiError, setApiError] = useState<string | null>(null)
@@ -172,11 +178,12 @@ export default function App() {
       setApiLoading(true)
       setApiError(null)
       try {
-        const [ovRes, mmRes, dsRes, frRes] = await Promise.all([
+        const [ovRes, mmRes, dsRes, frRes, anRes] = await Promise.all([
           fetch('/api/v1/overview'),
           fetch('/api/v1/master-model'),
           fetch('/api/v1/datasets'),
           fetch('/api/v1/fairness'),
+          fetch('/api/v1/analytics'),
         ])
         if (!ovRes.ok || !mmRes.ok || !dsRes.ok || !frRes.ok) {
           throw new Error('One or more backend API endpoints returned an error.')
@@ -199,6 +206,9 @@ export default function App() {
           (m) => m.dataset.includes('scin') && Object.keys(m.fairness.subgroups).length >= 2,
         )
         if (scinIdx >= 0) setSelectedFairnessIdx(scinIdx)
+        if (anRes.ok) {
+          setAnalytics(await anRes.json())
+        }
       } catch {
         if (!cancelled) {
           setApiError(
@@ -285,6 +295,7 @@ export default function App() {
                 ['overview', 'Overview', Activity],
                 ['analyze', 'Image Analysis', Upload],
                 ['fairness', 'Fairness', Scale],
+                ['analytics', 'Analytics', BarChart3],
                 ['datasets', 'Datasets', Database],
                 ['master', 'Master Model', Cpu],
               ] as const
@@ -723,6 +734,82 @@ export default function App() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          </section>
+        )}
+
+        {tab === 'analytics' && (
+          <section className="space-y-6">
+            <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+              <div>
+                <h2 className="text-base font-semibold">Model Performance & Benchmark Comparison</h2>
+                <p className="text-xs text-slate-400">
+                  Real held-out metrics from the deployed Master Model and Colab T4 experiments (Top-1, Balanced Acc, Macro F1 in %).
+                </p>
+              </div>
+              {analytics && analytics.comparison.length > 0 ? (
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={analytics.comparison}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                      <XAxis dataKey="name" stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                      <YAxis domain={[0, 100]} stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', fontSize: 12 }} />
+                      <Legend />
+                      <Bar dataKey="top1" name="Top-1 %" fill="#22d3ee" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="balanced_acc" name="Balanced Acc %" fill="#34d399" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="macro_f1" name="Macro F1 %" fill="#a78bfa" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-400">No analytics comparison data available.</p>
+              )}
+            </div>
+
+            <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold">Subgroup Calibration Error (ECE — lower is better)</h2>
+                  <p className="text-xs text-slate-400">Subgroups with n &lt; 30 are flagged as underpowered with wider confidence intervals.</p>
+                </div>
+                {analytics?.max_min_recall_gap != null && (
+                  <span className="px-2.5 py-1 rounded bg-slate-800 text-xs text-cyan-300 font-mono">
+                    Max-Min Recall Gap: {analytics.max_min_recall_gap.toFixed(4)}
+                  </span>
+                )}
+              </div>
+              {analytics && analytics.calibration.length > 0 ? (
+                <>
+                  <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={analytics.calibration}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                        <XAxis dataKey="subgroup" stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                        <YAxis stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                        <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', fontSize: 12 }} />
+                        <Bar dataKey="ece" name="ECE" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {analytics.calibration.map((c) => (
+                      <span
+                        key={c.subgroup}
+                        className={`px-2.5 py-1 rounded border ${
+                          c.low_power
+                            ? 'bg-amber-950/50 border-amber-700/60 text-amber-300'
+                            : 'bg-slate-950 border-slate-800 text-slate-300'
+                        }`}
+                      >
+                        {c.subgroup}: n={c.sample_count} (ECE {c.ece}){c.low_power ? ' — low power' : ''}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-slate-400">No calibration data available.</p>
+              )}
             </div>
           </section>
         )}

@@ -1,0 +1,23 @@
+name: Weekly Drift & Fairness Digest
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  weekly-digest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Generate weekly digest
+        run: python3 -m scripts.generate_drift_digest >> "$GITHUB_STEP_SUMMARY"
+      - name: Check live Render health
+        run: |
+          curl -fsS --max-time 60 https://dermafair-ai-api.onrender.com/health >> "$GITHUB_STEP_SUMMARY" || echo "Render health check timed out or failed" >> "$GITHUB_STEP_SUMMARY"
