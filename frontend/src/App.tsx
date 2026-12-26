@@ -139,6 +139,19 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('overview')
   const [models, setModels] = useState<ModelSummary[]>([])
   const [masterModel, setMasterModel] = useState<MasterModelInfo | null>(null)
+  const [benchmarks, setBenchmarks] = useState<Array<{
+    track: string
+    backbone: string
+    dataset?: string
+    n_test?: number
+    top1_accuracy?: number
+    top2_accuracy?: number
+    top3_accuracy?: number
+    balanced_accuracy?: number
+    macro_f1?: number
+    ece?: number
+    fairness?: { max_min_recall_gap?: number }
+  }>>([])
   const [datasets, setDatasets] = useState<DatasetRow[]>([])
   const [fairnessModels, setFairnessModels] = useState<FairnessModel[]>([])
   const [selectedFairnessIdx, setSelectedFairnessIdx] = useState(0)
@@ -177,6 +190,7 @@ export default function App() {
         if (cancelled) return
         setModels(ov.models ?? [])
         setMasterModel(mm.master_model ?? null)
+        setBenchmarks(mm.benchmarks ?? [])
         setDatasets(ds.datasets ?? [])
         const frList: FairnessModel[] = fr.models ?? []
         setFairnessModels(frList)
@@ -736,6 +750,30 @@ export default function App() {
                   <p><span className="text-slate-400">Macro F1:</span> {(masterModel.test_macro_f1 * 100).toFixed(2)}%</p>
                   <p><span className="text-slate-400">ECE (Calibration):</span> {masterModel.test_ece ?? '—'}</p>
                   <p><span className="text-slate-400">OOD Energy Threshold (p95):</span> {masterModel.ood_energy_threshold_p95 ?? '—'}</p>
+                </div>
+              </div>
+            )}
+            {benchmarks.length > 0 && (
+              <div className="pt-4 border-t border-slate-800 space-y-3">
+                <h3 className="text-sm font-semibold text-cyan-300">Verified Colab T4 Research Benchmarks (Reference Only)</h3>
+                <div className="grid md:grid-cols-2 gap-4 text-sm">
+                  {benchmarks.map((b, i) => (
+                    <div key={i} className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
+                      <p className="font-medium text-slate-100">{b.track}</p>
+                      <p className="text-xs text-slate-400">Backbone: <span className="font-mono text-slate-200">{b.backbone}</span>{b.n_test != null ? ` | Test n=${b.n_test}` : ''}</p>
+                      <p className="text-xs text-slate-300">
+                        Top-1: <span className="text-emerald-400">{b.top1_accuracy != null ? `${(b.top1_accuracy * 100).toFixed(2)}%` : '—'}</span>
+                        {' | '}Top-2: <span className="text-cyan-300">{b.top2_accuracy != null ? `${(b.top2_accuracy * 100).toFixed(2)}%` : '—'}</span>
+                        {' | '}Top-3: <span className="text-cyan-300">{b.top3_accuracy != null ? `${(b.top3_accuracy * 100).toFixed(2)}%` : '—'}</span>
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        Bal Acc: {b.balanced_accuracy != null ? `${(b.balanced_accuracy * 100).toFixed(2)}%` : '—'}
+                        {' | '}Macro F1: {b.macro_f1 != null ? `${(b.macro_f1 * 100).toFixed(2)}%` : '—'}
+                        {' | '}ECE: {b.ece ?? '—'}
+                        {b.fairness?.max_min_recall_gap != null ? ` | Recall Gap: ${b.fairness.max_min_recall_gap}` : ''}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

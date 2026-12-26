@@ -174,6 +174,11 @@ def get_fairness_report():
 @router.get("/master-model")
 def get_master_model():
     summary = _load_eval_summary()
+    benchmarks: list[dict] = []
+    for fname in ("track_ac_scin_multimodal_report.json", "track_b_dermoscopy_7class_report.json"):
+        bp = Path(settings.MODEL_ARTIFACTS_DIR) / fname
+        if bp.exists():
+            benchmarks.append(json.loads(bp.read_text(encoding="utf-8")))
     return {
         "disclaimer": DISCLAIMER,
         "master_model": summary.get("master_model"),
@@ -181,6 +186,7 @@ def get_master_model():
         "distilled": summary.get("distilled"),
         "baselines_count": len(summary.get("baselines", [])),
         "finetuned_count": len(summary.get("finetuned", [])),
+        "benchmarks": benchmarks,
     }
 
 
