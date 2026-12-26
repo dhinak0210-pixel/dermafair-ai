@@ -61,8 +61,10 @@ def fetch_isic_public_subset(max_per_class: int = 45, out_dir: Path = Path("data
 
     while next_url and any(v < max_per_class for v in counts.values()) and pages < 6:
         pages += 1
+        if not next_url.startswith(("https://", "http://")):
+            raise ValueError(f"Unsupported URL scheme: {next_url}")
         req = urllib.request.Request(next_url, headers={"User-Agent": "DermaFair-AI-Research/0.1"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=20) as resp:  # nosec B310
             payload = json.loads(resp.read().decode("utf-8"))
         next_url = payload.get("next")
 
@@ -75,7 +77,7 @@ def fetch_isic_public_subset(max_per_class: int = 45, out_dir: Path = Path("data
             if diag1 not in counts or counts[diag1] >= max_per_class:
                 continue
             thumb_url = item.get("files", {}).get("thumbnail_256", {}).get("url")
-            if not thumb_url:
+            if not isinstance(thumb_url, str) or not thumb_url.startswith(("https://", "http://")):
                 continue
 
             isic_id = item["isic_id"]
@@ -84,7 +86,7 @@ def fetch_isic_public_subset(max_per_class: int = 45, out_dir: Path = Path("data
                 for attempt in range(3):
                     try:
                         req_img = urllib.request.Request(thumb_url, headers={"User-Agent": "DermaFair-AI-Research/0.1"})
-                        with urllib.request.urlopen(req_img, timeout=15) as r_img:
+                        with urllib.request.urlopen(req_img, timeout=15) as r_img:  # nosec B310
                             local_img.write_bytes(r_img.read())
                         break
                     except Exception:

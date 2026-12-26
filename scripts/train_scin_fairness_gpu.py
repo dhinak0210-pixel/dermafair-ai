@@ -87,9 +87,11 @@ def _download_one(args: tuple[str, Path]) -> str | None:
     if out.exists() and out.stat().st_size > 1000:
         return str(out)
     url = f"{SCIN_BASE}/{rel_path.lstrip('/')}"
+    if not url.startswith(("https://", "http://")):
+        raise ValueError(f"Unsupported URL scheme: {url}")
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "DermaFair-AI-Research/0.1"})
-        with urllib.request.urlopen(req, timeout=12) as resp:
+        with urllib.request.urlopen(req, timeout=12) as resp:  # nosec B310
             out.write_bytes(resp.read())
         with Image.open(out) as im:
             im.verify()
@@ -106,7 +108,10 @@ def prepare_scin(data_dir: Path, top_k_classes: int = 5, max_per_class: int = 80
     labels_p = data_dir / "scin_labels.csv"
     for name, p in [("dataset/scin_cases.csv", cases_p), ("dataset/scin_labels.csv", labels_p)]:
         if not p.exists():
-            urllib.request.urlretrieve(f"{SCIN_BASE}/{name}", p)
+            scin_url = f"{SCIN_BASE}/{name}"
+            if not scin_url.startswith(("https://", "http://")):
+                raise ValueError(f"Unsupported URL scheme: {scin_url}")
+            urllib.request.urlretrieve(scin_url, p)  # nosec B310
 
     cases = pd.read_csv(cases_p)
     labels = pd.read_csv(labels_p)

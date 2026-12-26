@@ -25,9 +25,11 @@ PUBLIC_ENDPOINTS = {
 
 
 def check_url(url: str, timeout: int = 10) -> dict:
+    if not url.startswith(("https://", "http://")):
+        raise ValueError(f"Unsupported URL scheme: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": "DermaFair-AI-Research/0.1"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310
             return {"reachable": True, "status": resp.status, "content_type": resp.headers.get("Content-Type", "")}
     except urllib.error.HTTPError as e:
         return {"reachable": False, "status": e.code, "error": str(e)}
@@ -39,8 +41,10 @@ def download_isic_sample_metadata(limit: int = 10) -> dict:
     out_dir = RAW_DIR / "isic_archive"
     out_dir.mkdir(parents=True, exist_ok=True)
     url = f"https://api.isic-archive.com/api/v2/images/?limit={limit}"
+    if not url.startswith(("https://", "http://")):
+        raise ValueError(f"Unsupported URL scheme: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": "DermaFair-AI-Research/0.1"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310
         data = json.loads(resp.read().decode("utf-8"))
     out_file = out_dir / "sample_metadata.json"
     out_file.write_text(json.dumps(data, indent=2), encoding="utf-8")

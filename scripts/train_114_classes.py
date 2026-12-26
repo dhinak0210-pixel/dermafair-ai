@@ -44,14 +44,14 @@ class FitzpatrickDataset(Dataset):
 
 def _download_one(args: tuple[str, str, Path]) -> str | None:
     md5, url, img_dir = args
-    if not isinstance(url, str) or not url.startswith("http"):
+    if not isinstance(url, str) or not url.startswith(("https://", "http://")):
         return None
     out = img_dir / f"{md5}.jpg"
     if out.exists() and out.stat().st_size > 1000:
         return str(out)
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "DermaFair-AI-Research/0.1"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310
             data = resp.read()
         out.write_bytes(data)
         with Image.open(out) as im:
@@ -71,7 +71,9 @@ def prepare_fitzpatrick17k(
     data_dir.mkdir(parents=True, exist_ok=True)
     csv_path = data_dir / "fitzpatrick17k.csv"
     if not csv_path.exists():
-        urllib.request.urlretrieve(FITZ17K_CSV_URL, csv_path)
+        if not FITZ17K_CSV_URL.startswith(("https://", "http://")):
+            raise ValueError(f"Unsupported URL scheme: {FITZ17K_CSV_URL}")
+        urllib.request.urlretrieve(FITZ17K_CSV_URL, csv_path)  # nosec B310
 
     df = pd.read_csv(csv_path)
     df = df.dropna(subset=["md5hash", "label"]).drop_duplicates(subset=["md5hash"])
@@ -113,7 +115,10 @@ def prepare_scin_multiclass(data_dir: Path, min_samples: int = 2, max_samples: i
     labels_p = data_dir / "scin_labels.csv"
     for name, p in [("dataset/scin_cases.csv", cases_p), ("dataset/scin_labels.csv", labels_p)]:
         if not p.exists():
-            urllib.request.urlretrieve(f"{SCIN_BASE}/{name}", p)
+            scin_url = f"{SCIN_BASE}/{name}"
+            if not scin_url.startswith(("https://", "http://")):
+                raise ValueError(f"Unsupported URL scheme: {scin_url}")
+            urllib.request.urlretrieve(scin_url, p)  # nosec B310
 
     df = pd.read_csv(cases_p).merge(pd.read_csv(labels_p), on="case_id", how="inner")
     df["label"] = df["dermatologist_skin_condition_on_label_name"].apply(_parse_top_label)
