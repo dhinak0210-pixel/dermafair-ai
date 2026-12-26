@@ -484,7 +484,7 @@ def main() -> None:
         ],
         "teacher_val_weights": weights,
         "num_classes": len(TOP5_CLASSES),
-        "dataset": "scin (5-class all-3-view distilled, CC-BY-4.0)",
+        "dataset": "scin (5-class all-3-view distilled, SCIN Data Use Public License)",
         "is_synthetic": False,
         "img_size": args.student_img_size,
         "test_samples": len(y_te_s),

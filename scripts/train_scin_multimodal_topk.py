@@ -302,7 +302,7 @@ def main() -> None:
     report = {
         "track": "A+C (Multimodal Metadata Fusion + Soft Multi-Rater Labels + Top-1/2/3)",
         "backbone": args.backbone,
-        "dataset": "scin (5-class all-3-view + clinical metadata, CC-BY-4.0)",
+        "dataset": "scin (5-class all-3-view + clinical metadata, SCIN Data Use Public License)",
         "n_train": len(df_tr),
         "n_val": len(df_va),
         "n_test": len(df_te),

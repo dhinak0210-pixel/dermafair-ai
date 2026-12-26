@@ -29,6 +29,39 @@ def _init_cache(db_path: Path = CACHE_DB_PATH) -> sqlite3.Connection:
     return conn
 
 
+def _fetch_medlineplus_summary(disease: str) -> dict | None:
+    """Query NIH MedlinePlus Health Topics Web Service for patient-facing summaries."""
+    import re
+    import xml.etree.ElementTree as ET
+
+    q = urllib.parse.quote(disease)
+    url = f"https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term={q}&retmax=1"
+    req = urllib.request.Request(url, headers={"User-Agent": "DermaFair-AI-Research/0.2"})
+    with urllib.request.urlopen(req, timeout=5) as r:  # nosec B310
+        xml_bytes = r.read()
+    root = ET.fromstring(xml_bytes)  # nosec B314
+    doc = root.find(".//document")
+    if doc is None:
+        return None
+    page_url = doc.attrib.get("url", f"https://medlineplus.gov/search/?query={q}")
+    summary_raw = ""
+    for c in doc.findall("content"):
+        if c.attrib.get("name") == "FullSummary" and c.text:
+            summary_raw = c.text
+            break
+    if not summary_raw:
+        return None
+    summary_clean = re.sub(r"<[^>]+>", " ", summary_raw)
+    summary_clean = re.sub(r"\s+", " ", summary_clean).strip()
+    return {
+        "disease": disease,
+        "summary": summary_clean[:500],
+        "when_to_see_doctor": "Consult a board-certified dermatologist for persistent, spreading, bleeding, or painful skin lesions.",
+        "source": "NIH MedlinePlus Health Topics",
+        "source_url": page_url,
+    }
+
+
 def _fetch_pubmed_summary(disease: str) -> dict | None:
     q = urllib.parse.quote(f"{disease}[Title/Abstract] dermatology")
     esearch = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={q}&retmax=1&retmode=json"
@@ -73,7 +106,7 @@ def _fetch_wikipedia_summary(disease: str) -> dict | None:
 
 def lookup_medical_info(disease: str, db_path: Path = CACHE_DB_PATH, allow_network: bool = True) -> dict:
     """Return cached NIH/PubMed/Wikipedia educational summary (<5 ms when cached)."""
-    key = disease.strip().lower()
+    key = f"v2:{disease.strip().lower()}"
     conn = _init_cache(db_path)
     try:
         row = conn.execute("SELECT payload_json, cached_at FROM medical_cache WHERE disease_key = ?", (key,)).fetchone()
@@ -82,7 +115,7 @@ def lookup_medical_info(disease: str, db_path: Path = CACHE_DB_PATH, allow_netwo
 
         result = None
         if allow_network:
-            for fetcher in (_fetch_pubmed_summary, _fetch_wikipedia_summary):
+            for fetcher in (_fetch_medlineplus_summary, _fetch_wikipedia_summary, _fetch_pubmed_summary):
                 try:
                     result = fetcher(disease)
                     if result:

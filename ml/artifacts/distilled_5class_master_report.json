@@ -10,11 +10,10 @@
   "teacher_val_weights": [
     0.2,
     0.4,
-    0,
-    3
+    0.0
   ],
   "num_classes": 5,
-  "dataset": "scin (5-class all-3-view distilled, CC-BY-4.0)",
+  "dataset": "scin (5-class all-3-view distilled, SCIN Data Use Public License)",
   "is_synthetic": false,
   "img_size": 224,
   "test_samples": 374,

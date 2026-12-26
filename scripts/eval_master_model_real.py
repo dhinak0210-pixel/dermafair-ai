@@ -132,7 +132,7 @@ def main() -> None:
     entry = {
         "architecture": "dermafair_master_114_v1",
         "backbone_architecture": ckpt["architecture"],
-        "dataset": "scin (117 skin conditions, CC-BY-4.0)",
+        "dataset": "scin (117 skin conditions, SCIN Data Use Public License)",
         "is_synthetic": False,
         "test_samples": len(y_true),
         "accuracy": acc,

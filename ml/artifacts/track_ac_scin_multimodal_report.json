@@ -1,7 +1,7 @@
 {
   "track": "A+C (Multimodal Metadata Fusion + Soft Multi-Rater Labels + Top-1/2/3)",
   "backbone": "biomedclip",
-  "dataset": "scin (5-class all-3-view + clinical metadata, CC-BY-4.0)",
+  "dataset": "scin (5-class all-3-view + clinical metadata, SCIN Data Use Public License)",
   "n_train": 1729,
   "n_val": 372,
   "n_test": 374,

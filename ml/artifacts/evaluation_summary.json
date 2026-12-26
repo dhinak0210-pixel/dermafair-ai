@@ -18,11 +18,10 @@
     "teacher_val_weights": [
       0.2,
       0.4,
-      0,
-      3
+      0.0
     ],
     "num_classes": 5,
-    "dataset": "scin (5-class all-3-view distilled, CC-BY-4.0)",
+    "dataset": "scin (5-class all-3-view distilled, SCIN Data Use Public License)",
     "is_synthetic": false,
     "img_size": 224,
     "test_samples": 374,
@@ -92,7 +91,7 @@
     {
       "architecture": "dermafair_master_5class_distilled_v2",
       "backbone_architecture": "densenet121 (distilled from colab_t4_392_multimodal_ensemble + dinov2_vits14 GroupDRO + CE)",
-      "dataset": "scin (5-class all-3-view distilled, CC-BY-4.0)",
+      "dataset": "scin (5-class all-3-view distilled, SCIN Data Use Public License)",
       "is_synthetic": false,
       "test_samples": 374,
       "accuracy": 0.5428,
