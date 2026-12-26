@@ -1,18 +1,82 @@
 {
-  "master_model_name": "dermafair_master_114_v1",
+  "master_model_name": "dermafair_master_5class_distilled_v2",
   "selected_architecture": "densenet121",
   "is_ensemble": false,
-  "num_classes": 117,
-  "dataset": "scin",
+  "distilled_from": [
+    "colab_t4_392_multimodal_ensemble",
+    "dinov2_vits14 + GroupDRO (seed 202)",
+    "dinov2_vits14 + CE (seed 202, unmitigated)"
+  ],
+  "teacher_val_weights": [
+    0.2,
+    0.4,
+    0,
+    3
+  ],
+  "num_classes": 5,
+  "dataset": "scin (5-class all-3-view distilled, CC-BY-4.0)",
   "is_synthetic": false,
   "img_size": 224,
-  "test_samples": 593,
-  "test_accuracy": 0.1383,
-  "test_top5_accuracy": 0.4688,
-  "test_balanced_accuracy": 0.0471,
-  "test_macro_f1": 0.0426,
-  "test_ece": 0.0632,
-  "ood_energy_threshold_p95": -1.9347,
-  "model_size_mb": 27.58,
-  "sha256": "e95e6a4f744df2edb6b820df61c5dadd0d4175a17ddd2bc1707f8f4fa58774e6"
+  "test_samples": 374,
+  "test_accuracy": 0.5428,
+  "test_balanced_accuracy": 0.4154,
+  "test_macro_f1": 0.4336,
+  "test_ece": 0.0712,
+  "optimal_T": 0.9306,
+  "model_size_mb": 27.13,
+  "sha256": "23243fdb84852ce03eda74e0316a1d58208ff0c743122faf9a45f63ce388944b",
+  "fairness": {
+    "subgroups": {
+      "FST_III_IV": {
+        "sample_count": 179,
+        "accuracy": 0.5251,
+        "accuracy_ci_95": [
+          0.4522,
+          0.597
+        ],
+        "precision_macro": 0.5208,
+        "recall_macro": 0.4283,
+        "f1_macro": 0.4453,
+        "ece": 0.0687
+      },
+      "FST_I_II": {
+        "sample_count": 168,
+        "accuracy": 0.5595,
+        "accuracy_ci_95": [
+          0.484,
+          0.6324
+        ],
+        "precision_macro": 0.6548,
+        "recall_macro": 0.4076,
+        "f1_macro": 0.4234,
+        "ece": 0.084
+      },
+      "FST_V_VI": {
+        "sample_count": 20,
+        "accuracy": 0.65,
+        "accuracy_ci_95": [
+          0.4329,
+          0.8188
+        ],
+        "precision_macro": 0.3167,
+        "recall_macro": 0.3958,
+        "f1_macro": 0.3519,
+        "ece": 0.1382
+      },
+      "UNANNOTATED": {
+        "sample_count": 7,
+        "accuracy": 0.2857,
+        "accuracy_ci_95": [
+          0.0822,
+          0.6411
+        ],
+        "precision_macro": 0.3889,
+        "recall_macro": 0.4,
+        "f1_macro": 0.2063,
+        "ece": 0.5092
+      }
+    },
+    "max_min_recall_gap": 0.0325,
+    "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+  }
 }

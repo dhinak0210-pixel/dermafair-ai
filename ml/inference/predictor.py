@@ -59,7 +59,8 @@ def _get_cached_model(ckpt_path: Path, default_ood_thresh: float) -> tuple[torch
         ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
         classes: list[str] = ckpt["classes"]
         model = build_model(ckpt["architecture"], num_classes=len(classes), pretrained=False)
-        clean_sd = {k: v for k, v in ckpt["model_state_dict"].items() if not k.startswith("_target.")}
+        raw_sd = ckpt.get("model_state_dict") or ckpt["state_dict"]
+        clean_sd = {k: v for k, v in raw_sd.items() if not k.startswith("_target.")}
         model.load_state_dict(clean_sd, strict=False)
         model.eval()
         ood_thresh = float(ckpt.get("ood_energy_threshold", default_ood_thresh))

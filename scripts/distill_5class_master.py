@@ -274,7 +274,7 @@ def optimize_val_weights(teacher_val_probs: list[np.ndarray], y_val: np.ndarray)
             score = f1_score(y_val, probs.argmax(axis=1), average="macro", zero_division=0)
             if score > best_score:
                 best_score = score
-                best_w = [round(float(w0), 3), round(float(w1), 3), round(w2), 3]
+                best_w = [round(float(w0), 3), round(float(w1), 3), round(float(w2), 3)]
     return best_w
 
 
