@@ -202,7 +202,14 @@ export default function App() {
     if (f) selectFile(f)
   }
 
-  const filteredDatasets = datasets.filter((d) => {
+  const activeDatasetKey = (masterModel?.dataset ?? 'scin').split(/[ (\s]/)[0].toLowerCase()
+  const modelDatasets = datasets.filter(
+    (d) =>
+      d.dataset_id.toLowerCase().includes(activeDatasetKey) ||
+      d.name.toLowerCase().includes(activeDatasetKey),
+  )
+
+  const filteredDatasets = modelDatasets.filter((d) => {
     const q = datasetQuery.trim().toLowerCase()
     if (!q) return true
     return (
@@ -360,10 +367,10 @@ export default function App() {
                 </p>
               </div>
               <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition">
-                <p className="text-xs text-slate-400 uppercase tracking-wider">Registered Datasets</p>
-                <p className="text-2xl font-bold mt-1.5 text-slate-100">{apiLoading ? '—' : datasets.length}</p>
+                <p className="text-xs text-slate-400 uppercase tracking-wider">Active Model Datasets</p>
+                <p className="text-2xl font-bold mt-1.5 text-slate-100">{apiLoading ? '—' : modelDatasets.length}</p>
                 <p className="text-xs text-slate-400 mt-1.5">
-                  Public dermatology &amp; fairness benchmarks
+                  Used by {masterModel?.master_model_name ?? 'dermafair_master_114_v1'}
                 </p>
               </div>
             </div>
