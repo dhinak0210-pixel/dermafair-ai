@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -6,109 +6,35 @@ import {
   Brain,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Cpu,
   Database,
+  Download,
   Eye,
   Loader2,
+  RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
   Upload,
   X,
 } from 'lucide-react'
-
-type Tab = 'overview' | 'analyze' | 'datasets' | 'master'
-
-interface ModelSummary {
-  architecture: string
-  backbone_architecture?: string
-  dataset: string
-  is_synthetic: boolean
-  test_samples: number
-  accuracy: number
-  top5_accuracy?: number
-  balanced_accuracy: number
-  macro_f1: number
-  ece: number
-}
-
-interface MasterModelInfo {
-  master_model_name: string
-  selected_architecture: string
-  is_ensemble?: boolean
-  num_classes?: number
-  dataset: string
-  is_synthetic?: boolean
-  img_size?: number
-  test_samples?: number
-  test_accuracy: number
-  test_top5_accuracy?: number
-  test_balanced_accuracy?: number
-  test_macro_f1: number
-  test_ece?: number
-  ood_energy_threshold_p95?: number
-  model_size_mb: number
-  sha256?: string
-}
-
-interface DatasetRow {
-  dataset_id: string
-  name: string
-  official_source: string
-  modality: string
-  approx_images: string
-  skin_tone_annotations: string
-  license: string
-  download_status: string
-}
-
-interface PredictionResult {
-  valid: boolean
-  model_available?: boolean
-  model_name?: string
-  known_classes_count?: number
-  predicted_class?: string
-  top_candidate?: string
-  is_unknown?: boolean
-  ood_score?: number
-  confidence?: number
-  uncertainty_entropy?: number
-  abstained?: boolean
-  abstention_reason?: string | null
-  class_probabilities?: Record<string, number>
-  gradcam_base64?: string | null
-  visual_triage?: {
-    band: string
-    red_flags: string[]
-    disclaimer: string
-  }
-  medical_info?: {
-    disease: string
-    summary: string
-    when_to_see_doctor: string
-    source: string
-    source_url: string
-  }
-  review_queue?: {
-    uuid: string
-    status: string
-    exif_stripped: boolean
-  }
-  quality?: {
-    width: number
-    height: number
-    blur_score: number
-    brightness: number
-    quality_ok: boolean
-    warnings: string[]
-  }
-  disclaimer: string
-  message?: string
-  error?: string
-}
+import type {
+  DatasetRow,
+  HistoryItem,
+  MasterModelInfo,
+  ModelSummary,
+  PredictionResult,
+  Tab,
+} from './types'
 
 const DISCLAIMER =
   'DermaFair AI is an academic research and educational platform. Its predictions are experimental, may be inaccurate, and are not intended for diagnosis, treatment, or medical decision-making. Consult a qualified healthcare professional for medical concerns.'
+
+const MAX_BYTES = 10 * 1024 * 1024
+const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const ALLOWED_EXT = /\.(jpe?g|png|webp)$/i
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('overview')
@@ -128,81 +54,114 @@ export default function App() {
   const [prediction, setPrediction] = useState<PredictionResult | null>(null)
   const [predictLoading, setPredictLoading] = useState(false)
   const [predictError, setPredictError] = useState<string | null>(null)
+  const [history, setHistory] = useState<HistoryItem[]>([])
 
-  useEffect(() => {
-    let cancelled = false
-    async function loadDashboard() {
-      setApiLoading(true)
-      setApiError(null)
-      try {
-        const [ovRes, mmRes, dsRes] = await Promise.all([
-          fetch('/api/v1/overview'),
-          fetch('/api/v1/master-model'),
-          fetch('/api/v1/datasets'),
-        ])
-        if (!ovRes.ok || !mmRes.ok || !dsRes.ok) {
-          throw new Error('One or more backend API endpoints returned an error.')
-        }
-        const [ov, mm, ds] = await Promise.all([
-          ovRes.json(),
-          mmRes.json(),
-          dsRes.json(),
-        ])
-        if (cancelled) return
-        setModels(ov.models ?? [])
-        setMasterModel(mm.master_model ?? null)
-        setDatasets(ds.datasets ?? [])
-      } catch {
-        if (!cancelled) {
-          setApiError(
-            'Unable to reach the DermaFair AI backend API. If hosted on Render free tier, wait ~30s for cold start and refresh.',
-          )
-        }
-      } finally {
-        if (!cancelled) setApiLoading(false)
+  const loadDashboard = useCallback(async () => {
+    setApiLoading(true)
+    setApiError(null)
+    try {
+      const [ovRes, mmRes, dsRes] = await Promise.all([
+        fetch('/api/v1/overview'),
+        fetch('/api/v1/master-model'),
+        fetch('/api/v1/datasets'),
+      ])
+      if (!ovRes.ok || !mmRes.ok || !dsRes.ok) {
+        throw new Error('One or more backend API endpoints returned an error.')
       }
-    }
-    loadDashboard()
-    return () => {
-      cancelled = true
+      const [ov, mm, ds] = await Promise.all([ovRes.json(), mmRes.json(), dsRes.json()])
+      setModels(ov.models ?? [])
+      setMasterModel(mm.master_model ?? null)
+      setDatasets(ds.datasets ?? [])
+    } catch {
+      setApiError(
+        'Unable to reach the DermaFair AI backend API. If hosted on Render free tier, wait ~30s for cold start and click Retry.',
+      )
+    } finally {
+      setApiLoading(false)
     }
   }, [])
 
-  const selectFile = (f: File | null) => {
-    setFile(f)
+  useEffect(() => {
+    loadDashboard()
+  }, [loadDashboard])
+
+  // Revoke object URL on change/unmount to prevent memory leaks
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
+
+  const selectFile = useCallback((f: File | null) => {
     setPrediction(null)
     setPredictError(null)
-    setPreviewUrl(f ? URL.createObjectURL(f) : null)
-  }
+    if (!f) {
+      setFile(null)
+      setPreviewUrl(null)
+      return
+    }
+    if (!ALLOWED_MIME.has(f.type) && !ALLOWED_EXT.test(f.name)) {
+      setFile(null)
+      setPreviewUrl(null)
+      setPredictError('Unsupported format. Please upload a JPG, JPEG, PNG, or WebP image.')
+      return
+    }
+    if (f.size > MAX_BYTES) {
+      setFile(null)
+      setPreviewUrl(null)
+      setPredictError('File exceeds the 10 MB limit. Please choose a smaller image.')
+      return
+    }
+    setFile(f)
+    setPreviewUrl(URL.createObjectURL(f))
+  }, [])
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    selectFile(e.target.files?.[0] ?? null)
-  }
+  // Support Ctrl+V clipboard image paste on Image Analysis tab
+  useEffect(() => {
+    if (tab !== 'analyze') return
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items
+      if (!items) return
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const pasted = item.getAsFile()
+          if (pasted) {
+            selectFile(pasted)
+            break
+          }
+        }
+      }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [tab, selectFile])
 
-  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
-    e.preventDefault()
-    setDragActive(false)
-    const f = e.dataTransfer.files?.[0] ?? null
-    if (f) selectFile(f)
-  }
-
-  const activeDatasetKey = (masterModel?.dataset ?? 'scin').split(/[ (\s]/)[0].toLowerCase()
-  const modelDatasets = datasets.filter(
-    (d) =>
-      d.dataset_id.toLowerCase().includes(activeDatasetKey) ||
-      d.name.toLowerCase().includes(activeDatasetKey),
+  const activeDatasetKey = useMemo(
+    () => (masterModel?.dataset ?? 'scin').split(/[ (\s]/)[0].toLowerCase(),
+    [masterModel?.dataset],
   )
 
-  const filteredDatasets = modelDatasets.filter((d) => {
+  const modelDatasets = useMemo(
+    () =>
+      datasets.filter(
+        (d) =>
+          d.dataset_id.toLowerCase().includes(activeDatasetKey) ||
+          d.name.toLowerCase().includes(activeDatasetKey),
+      ),
+    [datasets, activeDatasetKey],
+  )
+
+  const filteredDatasets = useMemo(() => {
     const q = datasetQuery.trim().toLowerCase()
-    if (!q) return true
-    return (
-      d.name.toLowerCase().includes(q) ||
-      d.modality.toLowerCase().includes(q) ||
-      d.license.toLowerCase().includes(q) ||
-      d.download_status.toLowerCase().includes(q)
+    if (!q) return modelDatasets
+    return modelDatasets.filter(
+      (d) =>
+        d.name.toLowerCase().includes(q) ||
+        d.modality.toLowerCase().includes(q) ||
+        d.license.toLowerCase().includes(q) ||
+        d.download_status.toLowerCase().includes(q),
     )
-  })
+  }, [modelDatasets, datasetQuery])
 
   const handlePredict = async () => {
     if (!file) return
@@ -214,11 +173,22 @@ export default function App() {
       form.append('model_name', masterModel?.master_model_name ?? 'dermafair_master_114_v1')
       form.append('consent_research_review', String(consentResearchReview))
       const res = await fetch('/api/v1/predict', { method: 'POST', body: form })
-      const data = await res.json()
+      const data: PredictionResult = await res.json()
       if (!res.ok) {
-        setPredictError(data.detail || 'Prediction request failed.')
+        setPredictError((data as { detail?: string }).detail || 'Prediction request failed.')
       } else {
         setPrediction(data)
+        if (data.model_available) {
+          setHistory((prev) => [
+            {
+              id: `${Date.now()}`,
+              filename: file.name,
+              timestamp: new Date().toLocaleTimeString(),
+              result: data,
+            },
+            ...prev.slice(0, 4),
+          ])
+        }
       }
     } catch {
       setPredictError(
@@ -229,26 +199,37 @@ export default function App() {
     }
   }
 
+  const exportPredictionJson = () => {
+    if (!prediction) return
+    const blob = new Blob([JSON.stringify(prediction, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `dermafair-prediction-${Date.now()}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 bg-[radial-gradient(ellipse_at_top,_rgba(6,182,212,0.08),transparent_55%)]">
+    <div className="min-h-screen bg-slate-950 text-slate-100 bg-[radial-gradient(ellipse_at_top,_rgba(6,182,212,0.09),transparent_55%)] flex flex-col">
       {/* Medical Disclaimer Banner */}
-      <div className="bg-amber-950/70 border-b border-amber-700/50 px-4 py-2 text-xs text-amber-200 flex items-center gap-2 justify-center text-center">
+      <div className="bg-amber-950/75 border-b border-amber-700/50 px-4 py-2 text-xs text-amber-200 flex items-center gap-2 justify-center text-center">
         <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
         <span>{DISCLAIMER}</span>
       </div>
 
-      {/* Header */}
+      {/* Sticky Glass Header */}
       <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-900/80 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20">
+            <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/25 shadow-inner">
               <Brain className="w-6 h-6 text-cyan-400" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-lg font-semibold tracking-tight">DermaFair AI</h1>
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                     apiError
                       ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
                       : apiLoading
@@ -261,16 +242,23 @@ export default function App() {
                       apiError ? 'bg-rose-400' : apiLoading ? 'bg-slate-400 animate-pulse' : 'bg-emerald-400'
                     }`}
                   />
-                  {apiError ? 'Offline' : apiLoading ? 'Connecting' : `Live · ${masterModel?.num_classes ?? 5} classes`}
+                  {apiError
+                    ? 'Offline'
+                    : apiLoading
+                      ? 'Connecting'
+                      : `Live · ${masterModel?.num_classes ?? 117} classes`}
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Multimodal Skin Disease Classification &amp; Fairness Intelligence (Research Prototype)
+                Skin Disease Classification &amp; Open-Set Abstention Platform (Research Prototype)
               </p>
             </div>
           </div>
 
-          <nav className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-slate-950/70 border border-slate-800/80" aria-label="Primary">
+          <nav
+            className="flex flex-wrap gap-1 p-1 rounded-xl bg-slate-950/75 border border-slate-800/80"
+            aria-label="Primary"
+          >
             {(
               [
                 ['overview', 'Overview', Activity],
@@ -296,26 +284,37 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      <main className="max-w-6xl w-full mx-auto px-4 py-6 space-y-6 flex-1">
         {apiError && (
-          <div className="p-4 rounded-xl bg-rose-950/60 border border-rose-700/50 text-sm text-rose-200 flex items-center gap-2.5">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
-            <span>{apiError}</span>
+          <div className="p-4 rounded-xl bg-rose-950/60 border border-rose-700/50 text-sm text-rose-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+              <span>{apiError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={loadDashboard}
+              className="px-3 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Retry
+            </button>
           </div>
         )}
 
         {tab === 'overview' && (
           <section className="space-y-6">
-            <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/30 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-xs font-medium uppercase tracking-wider text-cyan-400">
+            <div className="p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/35 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium uppercase tracking-wider text-cyan-400 inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
                   Zero-Cost Academic Research Platform
                 </p>
-                <h2 className="text-lg font-semibold text-slate-100">
-                  Distilled Master Model &amp; Open-Set Abstention Pipeline
+                <h2 className="text-xl font-semibold text-slate-100">
+                  {masterModel?.master_model_name ?? 'dermafair_master_114_v1'} &amp; Open-Set Abstention
                 </h2>
                 <p className="text-xs text-slate-400 max-w-2xl">
-                  Evaluates skin lesion uploads with quality checks, out-of-distribution abstention, visual severity triage, and cached NIH MedlinePlus educational summaries.
+                  Evaluates skin lesion images with resolution/blur quality checks, energy-based OOD abstention, visual severity triage, and cached NIH MedlinePlus educational summaries.
                 </p>
               </div>
               <button
@@ -327,42 +326,54 @@ export default function App() {
               </button>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-4">
-              <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition">
-                <p className="text-xs text-slate-400 uppercase tracking-wider">Active Platform Model</p>
-                <p className="text-lg font-bold mt-1.5 font-mono text-cyan-300 break-all">
-                  {apiLoading ? 'Loading...' : masterModel?.master_model_name ?? 'Unavailable'}
-                </p>
-                <p className="text-xs text-slate-400 mt-1.5">
-                  {masterModel
-                    ? `${masterModel.selected_architecture} · ${masterModel.num_classes ?? '—'} classes · ${masterModel.model_size_mb} MB`
-                    : 'Waiting for backend'}
-                </p>
+            {apiLoading ? (
+              <div className="grid md:grid-cols-3 gap-4" aria-busy="true">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-3 animate-pulse">
+                    <div className="h-3 w-28 bg-slate-800 rounded" />
+                    <div className="h-6 w-44 bg-slate-800 rounded" />
+                    <div className="h-3 w-36 bg-slate-800 rounded" />
+                  </div>
+                ))}
               </div>
-              <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition">
-                <p className="text-xs text-slate-400 uppercase tracking-wider">Active Training Dataset</p>
-                <p className="text-lg font-bold mt-1.5 font-mono text-emerald-300">
-                  {apiLoading ? 'Loading...' : masterModel?.dataset ?? 'Unavailable'}
-                </p>
-                <p className="text-xs text-slate-400 mt-1.5">
-                  {masterModel
-                    ? `Top-1: ${(masterModel.test_accuracy * 100).toFixed(1)}% | Top-5: ${masterModel.test_top5_accuracy != null ? `${(masterModel.test_top5_accuracy * 100).toFixed(1)}%` : '—'}`
-                    : '—'}
-                </p>
+            ) : (
+              <div className="grid md:grid-cols-3 gap-4">
+                <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition">
+                  <p className="text-xs text-slate-400 uppercase tracking-wider">Active Platform Model</p>
+                  <p className="text-lg font-bold mt-1.5 font-mono text-cyan-300 break-all">
+                    {masterModel?.master_model_name ?? 'Unavailable'}
+                  </p>
+                  <p className="text-xs text-slate-400 mt-1.5">
+                    {masterModel
+                      ? `${masterModel.selected_architecture} · ${masterModel.num_classes ?? '—'} classes · ${masterModel.model_size_mb} MB`
+                      : 'Waiting for backend'}
+                  </p>
+                </div>
+                <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition">
+                  <p className="text-xs text-slate-400 uppercase tracking-wider">Active Training Dataset</p>
+                  <p className="text-lg font-bold mt-1.5 font-mono text-emerald-300">
+                    {masterModel?.dataset ?? 'Unavailable'}
+                  </p>
+                  <p className="text-xs text-slate-400 mt-1.5">
+                    {masterModel
+                      ? `Top-1: ${(masterModel.test_accuracy * 100).toFixed(1)}% | Top-5: ${masterModel.test_top5_accuracy != null ? `${(masterModel.test_top5_accuracy * 100).toFixed(1)}%` : '—'}`
+                      : '—'}
+                  </p>
+                </div>
+                <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition">
+                  <p className="text-xs text-slate-400 uppercase tracking-wider">Active Model Datasets</p>
+                  <p className="text-2xl font-bold mt-1.5 text-slate-100">{modelDatasets.length}</p>
+                  <p className="text-xs text-slate-400 mt-1.5">
+                    Used by {masterModel?.master_model_name ?? 'dermafair_master_114_v1'}
+                  </p>
+                </div>
               </div>
-              <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition">
-                <p className="text-xs text-slate-400 uppercase tracking-wider">Active Model Datasets</p>
-                <p className="text-2xl font-bold mt-1.5 text-slate-100">{apiLoading ? '—' : modelDatasets.length}</p>
-                <p className="text-xs text-slate-400 mt-1.5">
-                  Used by {masterModel?.master_model_name ?? 'dermafair_master_114_v1'}
-                </p>
-              </div>
-            </div>
+            )}
 
             <div className="p-5 rounded-xl bg-slate-900 border border-slate-800">
               <h2 className="text-base font-semibold mb-3">Evaluated Models (Held-Out Test Split)</h2>
               {apiLoading ? (
-                <p className="text-sm text-slate-400">Loading model evaluation metrics...</p>
+                <div className="h-16 bg-slate-950/60 rounded-lg animate-pulse" />
               ) : models.length === 0 ? (
                 <p className="text-sm text-slate-400">No evaluation summary found.</p>
               ) : (
@@ -381,7 +392,7 @@ export default function App() {
                     </thead>
                     <tbody className="divide-y divide-slate-800">
                       {models.map((m) => (
-                        <tr key={m.architecture}>
+                        <tr key={m.architecture} className="hover:bg-slate-950/50 transition">
                           <td className="py-2.5 pr-4 font-mono text-cyan-300">{m.architecture}</td>
                           <td className="py-2.5 pr-4">{m.dataset}</td>
                           <td className="py-2.5 pr-4">{(m.accuracy * 100).toFixed(1)}%</td>
@@ -402,276 +413,328 @@ export default function App() {
         )}
 
         {tab === 'analyze' && (
-          <section className="grid md:grid-cols-2 gap-6">
-            <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
-              <h2 className="text-base font-semibold">Skin Image Analysis (Experimental)</h2>
-              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300">
-                Active Model:{' '}
-                <span className="font-mono text-cyan-300">
-                  {masterModel?.master_model_name ?? 'dermafair_master_114_v1'}
-                </span>{' '}
-                ({masterModel?.selected_architecture ?? 'densenet121'},{' '}
-                {masterModel?.num_classes ?? 117} classes)
-              </div>
-
-              <div>
-                <span className="block text-xs text-slate-400 mb-1.5">
-                  Upload skin lesion image (JPG, JPEG, PNG, WebP, max 10 MB)
-                </span>
-                <label
-                  htmlFor="lesion-upload"
-                  onDragOver={(e) => {
-                    e.preventDefault()
-                    setDragActive(true)
-                  }}
-                  onDragLeave={() => setDragActive(false)}
-                  onDrop={handleDrop}
-                  className={`flex flex-col items-center justify-center p-5 rounded-xl border-2 border-dashed cursor-pointer transition text-center ${
-                    dragActive
-                      ? 'border-cyan-400 bg-cyan-950/30'
-                      : 'border-slate-700 bg-slate-950/60 hover:border-cyan-500/60 hover:bg-slate-950'
-                  }`}
-                >
-                  <Upload className="w-6 h-6 text-cyan-400 mb-2" />
-                  <span className="text-sm font-medium text-slate-200">
-                    Click to choose or drag &amp; drop an image
-                  </span>
-                  <span className="text-xs text-slate-400 mt-0.5">
-                    JPG, JPEG, PNG, or WebP up to 10 MB
-                  </span>
-                  <input
-                    id="lesion-upload"
-                    name="file"
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                    onChange={handleFileChange}
-                    className="sr-only"
-                  />
-                </label>
-              </div>
-
-              {previewUrl && file && (
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <img
-                    src={previewUrl}
-                    alt="Uploaded skin lesion preview"
-                    className="w-20 h-20 object-cover rounded-lg border border-slate-700 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-mono text-slate-200 truncate">{file.name}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      {(file.size / 1024).toFixed(1)} KB · Ready for inference
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => selectFile(null)}
-                    aria-label="Clear selected image"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-
-              <label htmlFor="consent-research-review" className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
-                <input
-                  id="consent-research-review"
-                  name="consent_research_review"
-                  type="checkbox"
-                  checked={consentResearchReview}
-                  onChange={(e) => setConsentResearchReview(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-700 bg-slate-950"
-                />
-                <span>
-                  Opt in to anonymized research review (strips EXIF/GPS metadata; unchecked by default)
-                </span>
-              </label>
-
-              <button
-                onClick={handlePredict}
-                disabled={!file || predictLoading}
-                className="w-full justify-center px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-sm font-medium inline-flex items-center gap-2 transition"
-              >
-                {predictLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-                {predictLoading ? 'Running Experimental Analysis...' : 'Run Experimental Analysis'}
-              </button>
-
-              {predictError && (
-                <div className="p-3 rounded-lg bg-rose-950/60 border border-rose-700/50 text-xs text-rose-300">
-                  {predictError}
-                </div>
-              )}
-            </div>
-
-            <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
-              <h2 className="text-base font-semibold flex items-center gap-2">
-                <Eye className="w-4 h-4 text-cyan-400" />
-                Prediction &amp; Reliability Explanation
-              </h2>
-
-              {!prediction ? (
-                <div className="p-5 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-3 text-xs text-slate-400">
-                  <p className="text-sm font-medium text-slate-300">Upload an image to run the pipeline:</p>
-                  <ul className="space-y-1.5 list-disc list-inside">
-                    <li>Image resolution, brightness &amp; blur quality check</li>
-                    <li>Out-of-distribution (OOD) energy &amp; entropy abstention gate</li>
-                    <li>Top differential class probabilities</li>
-                    <li>Visual severity triage &amp; NIH MedlinePlus educational reference</li>
-                  </ul>
-                </div>
-              ) : !prediction.model_available ? (
-                <p className="text-sm text-amber-300">{prediction.message}</p>
-              ) : (
-                <div className="space-y-3 text-sm">
-                  <div className="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
-                    <span className="text-slate-400">Predicted Class</span>
-                    <span className={`font-mono font-semibold ${prediction.is_unknown ? 'text-amber-300' : 'text-cyan-300'}`}>
-                      {prediction.predicted_class}
+          <section className="space-y-6">
+            <div className="grid md:grid-cols-2 gap-6">
+              <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+                <h2 className="text-base font-semibold">Skin Image Analysis (Experimental)</h2>
+                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Active Model:{' '}
+                    <span className="font-mono text-cyan-300">
+                      {masterModel?.master_model_name ?? 'dermafair_master_114_v1'}
                     </span>
-                  </div>
-                  {prediction.is_unknown && prediction.top_candidate && (
-                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-amber-950/40 border border-amber-700/40 text-xs text-amber-200">
-                      <span>Closest Known Candidate ({prediction.known_classes_count} classes)</span>
-                      <span className="font-mono">{prediction.top_candidate}</span>
+                  </span>
+                  <span className="text-slate-400">
+                    {masterModel?.selected_architecture ?? 'densenet121'} · {masterModel?.num_classes ?? 117} classes
+                  </span>
+                </div>
+
+                <div>
+                  <span className="block text-xs text-slate-400 mb-1.5">
+                    Upload or paste (<kbd className="px-1 py-0.5 rounded bg-slate-800 text-[10px]">Ctrl+V</kbd>) skin lesion image
+                  </span>
+                  <label
+                    htmlFor="lesion-upload"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        document.getElementById('lesion-upload')?.click()
+                      }
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault()
+                      setDragActive(true)
+                    }}
+                    onDragLeave={() => setDragActive(false)}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      setDragActive(false)
+                      selectFile(e.dataTransfer.files?.[0] ?? null)
+                    }}
+                    className={`flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed cursor-pointer transition text-center focus:outline-none focus:border-cyan-400 ${
+                      dragActive
+                        ? 'border-cyan-400 bg-cyan-950/30'
+                        : 'border-slate-700 bg-slate-950/60 hover:border-cyan-500/60 hover:bg-slate-950'
+                    }`}
+                  >
+                    <Upload className="w-6 h-6 text-cyan-400 mb-2" />
+                    <span className="text-sm font-medium text-slate-200">
+                      Click to choose or drag &amp; drop an image
+                    </span>
+                    <span className="text-xs text-slate-400 mt-0.5">
+                      JPG, JPEG, PNG, or WebP · Max 10 MB
+                    </span>
+                    <input
+                      id="lesion-upload"
+                      name="file"
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                      onChange={(e) => selectFile(e.target.files?.[0] ?? null)}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                {previewUrl && file && (
+                  <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-950 border border-slate-800">
+                    <img
+                      src={previewUrl}
+                      alt="Uploaded skin lesion preview"
+                      className="w-20 h-20 object-cover rounded-lg border border-slate-700 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-mono text-slate-200 truncate">{file.name}</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {(file.size / 1024).toFixed(1)} KB · Ready for inference
+                      </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => selectFile(null)}
+                      aria-label="Clear selected image"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
+                <label htmlFor="consent-research-review" className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    id="consent-research-review"
+                    name="consent_research_review"
+                    type="checkbox"
+                    checked={consentResearchReview}
+                    onChange={(e) => setConsentResearchReview(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-700 bg-slate-950"
+                  />
+                  <span>
+                    Opt in to anonymized research review (strips EXIF/GPS metadata; unchecked by default)
+                  </span>
+                </label>
+
+                <button
+                  onClick={handlePredict}
+                  disabled={!file || predictLoading}
+                  className="w-full justify-center px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-sm font-medium inline-flex items-center gap-2 transition"
+                >
+                  {predictLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {predictLoading ? 'Running Experimental Analysis...' : 'Run Experimental Analysis'}
+                </button>
+
+                {predictError && (
+                  <div className="p-3 rounded-lg bg-rose-950/60 border border-rose-700/50 text-xs text-rose-300">
+                    {predictError}
+                  </div>
+                )}
+              </div>
+
+              <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-cyan-400" />
+                    Prediction &amp; Reliability Explanation
+                  </h2>
+                  {prediction?.model_available && (
+                    <button
+                      type="button"
+                      onClick={exportPredictionJson}
+                      className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/40 text-xs text-slate-300 inline-flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5 text-cyan-400" />
+                      Export JSON
+                    </button>
                   )}
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-                      <span className="text-xs text-slate-400 block">Confidence</span>
-                      <span className="font-semibold">
-                        {((prediction.confidence ?? 0) * 100).toFixed(1)}%
+                </div>
+
+                {!prediction ? (
+                  <div className="p-5 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-3 text-xs text-slate-400">
+                    <p className="text-sm font-medium text-slate-300">Upload an image to run the pipeline:</p>
+                    <ul className="space-y-1.5 list-disc list-inside">
+                      <li>Image resolution, brightness &amp; blur quality check</li>
+                      <li>Out-of-distribution (OOD) energy &amp; entropy abstention gate</li>
+                      <li>Top differential class probabilities</li>
+                      <li>Visual severity triage &amp; NIH MedlinePlus educational reference</li>
+                    </ul>
+                  </div>
+                ) : !prediction.model_available ? (
+                  <p className="text-sm text-amber-300">{prediction.message}</p>
+                ) : (
+                  <div className="space-y-3 text-sm">
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
+                      <span className="text-slate-400">Predicted Class</span>
+                      <span className={`font-mono font-semibold ${prediction.is_unknown ? 'text-amber-300' : 'text-cyan-300'}`}>
+                        {prediction.predicted_class}
                       </span>
                     </div>
-                    <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-                      <span className="text-xs text-slate-400 block">Entropy</span>
-                      <span className="font-semibold">{prediction.uncertainty_entropy}</span>
-                    </div>
-                    <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-                      <span className="text-xs text-slate-400 block">OOD Energy</span>
-                      <span className="font-semibold">{prediction.ood_score ?? '—'}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
-                    <span className="text-slate-400">Reliability Status</span>
-                    <span
-                      className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-                        prediction.abstained
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : 'bg-emerald-500/20 text-emerald-300'
-                      }`}
-                    >
-                      {prediction.abstained ? `Abstained (${prediction.abstention_reason})` : 'Accepted (Above Threshold)'}
-                    </span>
-                  </div>
-                  {prediction.class_probabilities && (
-                    <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
-                      <span className="text-xs text-slate-400 block">Top Differential Candidates</span>
-                      {Object.entries(prediction.class_probabilities)
-                        .sort(([, a], [, b]) => b - a)
-                        .slice(0, 5)
-                        .map(([cls, prob]) => (
-                          <div key={cls} className="space-y-1">
-                            <div className="flex justify-between text-xs">
-                              <span className="font-mono text-slate-300">{cls}</span>
-                              <span className="text-cyan-300">{(prob * 100).toFixed(1)}%</span>
-                            </div>
-                            <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                              <div
-                                className="h-full bg-cyan-400 rounded-full"
-                                style={{ width: `${Math.min(100, prob * 100)}%` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  )}
-                  {prediction.abstained && (
-                    <div className="p-3 rounded-lg bg-amber-950/60 border border-amber-700/60 text-xs text-amber-200">
-                      <p className="font-semibold">
-                        Unknown / outside training scope — please consult a dermatologist.
-                      </p>
-                      <p className="text-amber-300/80 mt-0.5">{prediction.abstention_reason}</p>
-                    </div>
-                  )}
-
-                  {prediction.visual_triage && (
-                    <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-slate-400">Visual Severity Triage</span>
-                        <span
-                          className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                            prediction.visual_triage.band.startsWith('Severe')
-                              ? 'bg-rose-500/20 text-rose-300'
-                              : prediction.visual_triage.band === 'Moderate'
-                                ? 'bg-amber-500/20 text-amber-300'
-                                : 'bg-emerald-500/20 text-emerald-300'
-                          }`}
-                        >
-                          {prediction.visual_triage.band}
+                    {prediction.is_unknown && prediction.top_candidate && (
+                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-amber-950/40 border border-amber-700/40 text-xs text-amber-200">
+                        <span>Closest Known Candidate ({prediction.known_classes_count} classes)</span>
+                        <span className="font-mono">{prediction.top_candidate}</span>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+                        <span className="text-xs text-slate-400 block">Confidence</span>
+                        <span className="font-semibold">
+                          {((prediction.confidence ?? 0) * 100).toFixed(1)}%
                         </span>
                       </div>
-                      {prediction.visual_triage.red_flags.length > 0 && (
-                        <p className="text-xs text-amber-300">
-                          Flags: {prediction.visual_triage.red_flags.join(' · ')}
+                      <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+                        <span className="text-xs text-slate-400 block">Entropy</span>
+                        <span className="font-semibold">{prediction.uncertainty_entropy}</span>
+                      </div>
+                      <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+                        <span className="text-xs text-slate-400 block">OOD Energy</span>
+                        <span className="font-semibold">{prediction.ood_score ?? '—'}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
+                      <span className="text-slate-400">Reliability Status</span>
+                      <span
+                        className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                          prediction.abstained
+                            ? 'bg-amber-500/20 text-amber-300'
+                            : 'bg-emerald-500/20 text-emerald-300'
+                        }`}
+                      >
+                        {prediction.abstained ? `Abstained (${prediction.abstention_reason})` : 'Accepted (Above Threshold)'}
+                      </span>
+                    </div>
+                    {prediction.class_probabilities && (
+                      <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
+                        <span className="text-xs text-slate-400 block">Top Differential Candidates</span>
+                        {Object.entries(prediction.class_probabilities)
+                          .sort(([, a], [, b]) => b - a)
+                          .slice(0, 5)
+                          .map(([cls, prob]) => (
+                            <div key={cls} className="space-y-1">
+                              <div className="flex justify-between text-xs">
+                                <span className="font-mono text-slate-300">{cls}</span>
+                                <span className="text-cyan-300">{(prob * 100).toFixed(1)}%</span>
+                              </div>
+                              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                                <div
+                                  className="h-full bg-cyan-400 rounded-full transition-all duration-300"
+                                  style={{ width: `${Math.min(100, prob * 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                    {prediction.abstained && (
+                      <div className="p-3 rounded-lg bg-amber-950/60 border border-amber-700/60 text-xs text-amber-200">
+                        <p className="font-semibold">
+                          Unknown / outside training scope — please consult a dermatologist.
                         </p>
-                      )}
-                      <p className="text-[11px] text-slate-400">{prediction.visual_triage.disclaimer}</p>
-                    </div>
-                  )}
-
-                  {prediction.medical_info && (
-                    <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-cyan-300">
-                          Medical Reference: {prediction.medical_info.disease}
-                        </span>
-                        <a
-                          href={prediction.medical_info.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-cyan-400 hover:underline"
-                        >
-                          {prediction.medical_info.source} ↗
-                        </a>
+                        <p className="text-amber-300/80 mt-0.5">{prediction.abstention_reason}</p>
                       </div>
-                      <p className="text-slate-300">{prediction.medical_info.summary}</p>
-                      <p className="text-slate-400">{prediction.medical_info.when_to_see_doctor}</p>
-                    </div>
-                  )}
+                    )}
 
-                  {prediction.review_queue && (
-                    <p className="text-xs text-emerald-300">
-                      Queued for anonymized research review (UUID: {prediction.review_queue.uuid}, EXIF stripped).
-                    </p>
-                  )}
+                    {prediction.visual_triage && (
+                      <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-slate-400">Visual Severity Triage</span>
+                          <span
+                            className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                              prediction.visual_triage.band.startsWith('Severe')
+                                ? 'bg-rose-500/20 text-rose-300'
+                                : prediction.visual_triage.band === 'Moderate'
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'bg-emerald-500/20 text-emerald-300'
+                            }`}
+                          >
+                            {prediction.visual_triage.band}
+                          </span>
+                        </div>
+                        {prediction.visual_triage.red_flags.length > 0 && (
+                          <p className="text-xs text-amber-300">
+                            Flags: {prediction.visual_triage.red_flags.join(' · ')}
+                          </p>
+                        )}
+                        <p className="text-[11px] text-slate-400">{prediction.visual_triage.disclaimer}</p>
+                      </div>
+                    )}
 
-                  <div className="flex items-center gap-2 text-xs">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>
-                      Quality: {prediction.quality?.width}x{prediction.quality?.height} | Blur:{' '}
-                      {prediction.quality?.blur_score} | Brightness: {prediction.quality?.brightness}
-                    </span>
-                  </div>
-                  {prediction.gradcam_base64 ? (
-                    <div>
-                      <p className="text-xs text-slate-400 mb-1">
-                        Grad-CAM Attribution (Research Aid Only)
+                    {prediction.medical_info && (
+                      <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-cyan-300">
+                            Medical Reference: {prediction.medical_info.disease}
+                          </span>
+                          <a
+                            href={prediction.medical_info.source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-cyan-400 hover:underline"
+                          >
+                            {prediction.medical_info.source} ↗
+                          </a>
+                        </div>
+                        <p className="text-slate-300">{prediction.medical_info.summary}</p>
+                        <p className="text-slate-400">{prediction.medical_info.when_to_see_doctor}</p>
+                      </div>
+                    )}
+
+                    {prediction.review_queue && (
+                      <p className="text-xs text-emerald-300">
+                        Queued for anonymized research review (UUID: {prediction.review_queue.uuid}, EXIF stripped).
                       </p>
-                      <img
-                        src={`data:image/png;base64,${prediction.gradcam_base64}`}
-                        alt="Grad-CAM heatmap overlay"
-                        className="w-48 h-48 rounded-lg border border-slate-700"
-                      />
+                    )}
+
+                    <div className="flex items-center gap-2 text-xs">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      <span>
+                        Quality: {prediction.quality?.width}x{prediction.quality?.height} | Blur:{' '}
+                        {prediction.quality?.blur_score} | Brightness: {prediction.quality?.brightness}
+                      </span>
                     </div>
-                  ) : (
-                    <p className="text-xs text-slate-500">
-                      Grad-CAM heatmap disabled on 512 MB low-memory cloud tier.
-                    </p>
-                  )}
-                </div>
-              )}
+                    {prediction.gradcam_base64 ? (
+                      <div>
+                        <p className="text-xs text-slate-400 mb-1">
+                          Grad-CAM Attribution (Research Aid Only)
+                        </p>
+                        <img
+                          src={`data:image/png;base64,${prediction.gradcam_base64}`}
+                          alt="Grad-CAM heatmap overlay"
+                          className="w-48 h-48 rounded-lg border border-slate-700"
+                        />
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-500">
+                        Grad-CAM heatmap disabled on 512 MB low-memory cloud tier.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
+
+            {history.length > 0 && (
+              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" />
+                  Recent Session Analyses (In-Memory Only)
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {history.map((h) => (
+                    <button
+                      key={h.id}
+                      type="button"
+                      onClick={() => setPrediction(h.result)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/40 text-xs text-left transition"
+                    >
+                      <span className="font-mono text-cyan-300">{h.result.predicted_class}</span>
+                      <span className="text-slate-400">
+                        {' '}· {((h.result.confidence ?? 0) * 100).toFixed(0)}% · {h.filename} ({h.timestamp})
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         )}
 
@@ -679,7 +742,7 @@ export default function App() {
           <section className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-base font-semibold">
-                Registered Datasets &amp; Provenance ({filteredDatasets.length})
+                Active Model Dataset &amp; Provenance ({filteredDatasets.length})
               </h2>
               <div className="relative w-full sm:w-64">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -774,6 +837,17 @@ export default function App() {
           </section>
         )}
       </main>
+
+      <footer className="border-t border-slate-800/80 bg-slate-900/40 px-4 py-3 text-center text-[11px] text-slate-500">
+        DermaFair AI · Academic Research Prototype (Not Clinically Validated) ·{' '}
+        <a href="https://dermafair-ai-api.onrender.com/docs" target="_blank" rel="noreferrer" className="text-cyan-400 hover:underline">
+          API Docs
+        </a>{' '}
+        ·{' '}
+        <a href="https://github.com/dhinak0210-pixel/dermafair-ai" target="_blank" rel="noreferrer" className="text-cyan-400 hover:underline">
+          GitHub
+        </a>
+      </footer>
     </div>
   )
 }
