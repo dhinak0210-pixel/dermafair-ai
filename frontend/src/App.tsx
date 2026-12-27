@@ -114,10 +114,6 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('overview')
   const [models, setModels] = useState<ModelSummary[]>([])
   const [masterModel, setMasterModel] = useState<MasterModelInfo | null>(null)
-  const [selectedModel, setSelectedModel] = useState<string>(() => {
-    const params = new URLSearchParams(window.location.search)
-    return params.get('model') || ''
-  })
   const [datasets, setDatasets] = useState<DatasetRow[]>([])
   const [datasetQuery, setDatasetQuery] = useState('')
   const [dragActive, setDragActive] = useState(false)
@@ -155,7 +151,6 @@ export default function App() {
         if (cancelled) return
         setModels(ov.models ?? [])
         setMasterModel(mm.master_model ?? null)
-        setSelectedModel((prev) => prev || mm.master_model?.master_model_name || '')
         setDatasets(ds.datasets ?? [])
       } catch {
         if (!cancelled) {
@@ -172,17 +167,6 @@ export default function App() {
       cancelled = true
     }
   }, [])
-
-  const handleModelChange = (modelName: string) => {
-    setSelectedModel(modelName)
-    const url = new URL(window.location.href)
-    if (modelName) {
-      url.searchParams.set('model', modelName)
-    } else {
-      url.searchParams.delete('model')
-    }
-    window.history.replaceState(null, '', url.toString())
-  }
 
   const selectFile = (f: File | null) => {
     setFile(f)
@@ -227,7 +211,7 @@ export default function App() {
     try {
       const form = new FormData()
       form.append('file', file)
-      form.append('model_name', selectedModel || masterModel?.master_model_name || 'dermafair_master_96class_v3')
+      form.append('model_name', masterModel?.master_model_name ?? 'dermafair_master_114_v1')
       form.append('consent_research_review', String(consentResearchReview))
       const res = await fetch('/api/v1/predict', { method: 'POST', body: form })
       const data = await res.json()
@@ -421,37 +405,13 @@ export default function App() {
           <section className="grid md:grid-cols-2 gap-6">
             <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
               <h2 className="text-base font-semibold">Skin Image Analysis (Experimental)</h2>
-              <div className="space-y-1.5">
-                <label htmlFor="model-select" className="block text-xs text-slate-400">
-                  Select Model (updates URL <span className="font-mono text-slate-300">?model=...</span>)
-                </label>
-                <select
-                  id="model-select"
-                  name="model_name"
-                  value={selectedModel || masterModel?.master_model_name || ''}
-                  onChange={(e) => handleModelChange(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500"
-                >
-                  {masterModel?.master_model_name && (
-                    <option value={masterModel.master_model_name}>
-                      {masterModel.master_model_name} (Active Deployed Master)
-                    </option>
-                  )}
-                  {models
-                    .filter((m) => m.architecture !== masterModel?.master_model_name)
-                    .map((m) => (
-                      <option key={m.architecture} value={m.architecture}>
-                        {m.architecture} — {m.dataset}
-                      </option>
-                    ))}
-                </select>
-                <p className="text-[11px] text-slate-400">
-                  Active checkpoint:{' '}
-                  <span className="font-mono text-slate-300">
-                    {masterModel?.selected_architecture ?? 'densenet121'}
-                  </span>{' '}
-                  ({masterModel?.num_classes ?? '—'} classes). Selecting an unstored benchmark falls back to the active master checkpoint.
-                </p>
+              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300">
+                Active Model:{' '}
+                <span className="font-mono text-cyan-300">
+                  {masterModel?.master_model_name ?? 'dermafair_master_114_v1'}
+                </span>{' '}
+                ({masterModel?.selected_architecture ?? 'densenet121'},{' '}
+                {masterModel?.num_classes ?? 117} classes)
               </div>
 
               <div>
