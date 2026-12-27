@@ -14,7 +14,6 @@ import {
   ExternalLink,
   Eye,
   FileImage,
-  Layers,
   Loader2,
   RefreshCw,
   Search,
@@ -342,8 +341,8 @@ export default function App() {
         {tab === 'overview' && (
           <section className="space-y-6 animate-fade-in">
             {/* Hero Console */}
-            <div className="p-6 rounded-2xl bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-cyan-950/40 border border-slate-800 shadow-2xl shadow-slate-950/60 grid lg:grid-cols-12 gap-6 items-center">
-              <div className="lg:col-span-7 space-y-3">
+            <div className="p-6 rounded-2xl bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-cyan-950/40 border border-slate-800 shadow-2xl shadow-slate-950/60 flex flex-wrap items-center justify-between gap-6">
+              <div className="space-y-3 max-w-2xl">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-[11px] font-medium text-cyan-300">
                   <Sparkles className="w-3.5 h-3.5" />
                   Open-Set Dermatology Research Platform
@@ -351,49 +350,25 @@ export default function App() {
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
                   {masterModel?.master_model_name ?? 'dermafair_master_114_v1'}
                 </h2>
-                <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
+                <p className="text-sm text-slate-300 leading-relaxed">
                   Built on Google SCIN ({masterModel?.num_classes ?? 117} skin conditions) with energy-based out-of-distribution abstention, visual severity triage, and cached NIH MedlinePlus educational guidance.
                 </p>
-                <div className="flex flex-wrap gap-3 pt-1">
-                  <button
-                    onClick={() => setTab('analyze')}
-                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 text-sm font-semibold text-white inline-flex items-center gap-2 transition shadow-lg shadow-cyan-950/60"
-                  >
-                    Launch Image Analysis
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => setTab('master')}
-                    className="px-4 py-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-700 text-sm font-medium text-slate-200 inline-flex items-center gap-2 transition"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-cyan-400" />
-                    Inspect Model Card
-                  </button>
-                </div>
               </div>
-
-              {/* Pipeline Architecture Strip */}
-              <div className="lg:col-span-5 p-4 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                  Live Inference Pipeline
-                </p>
-                {[
-                  ['01', 'Upload & Quality Check', 'EXIF strip, blur & brightness'],
-                  ['02', `${masterModel?.selected_architecture ?? 'DenseNet121'} Backbone`, `${masterModel?.img_size ?? 224}×${masterModel?.img_size ?? 224} · ${masterModel?.num_classes ?? 117} classes`],
-                  ['03', 'OOD & Uncertainty Gate', 'Abstains on low-energy / OOD inputs'],
-                  ['04', 'Triage & NIH Reference', 'Visual band + MedlinePlus cache'],
-                ].map(([num, title, desc]) => (
-                  <div key={num} className="flex items-center gap-3 p-2 rounded-lg bg-slate-900/70 border border-slate-800/70">
-                    <span className="text-[11px] font-mono font-bold text-cyan-400 bg-cyan-950/60 border border-cyan-500/25 px-2 py-0.5 rounded">
-                      {num}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-200">{title}</p>
-                      <p className="text-[11px] text-slate-400 truncate">{desc}</p>
-                    </div>
-                  </div>
-                ))}
+              <div className="flex flex-wrap gap-3">
+                <button
+                  onClick={() => setTab('analyze')}
+                  className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 text-sm font-semibold text-white inline-flex items-center gap-2 transition shadow-lg shadow-cyan-950/60"
+                >
+                  Launch Image Analysis
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setTab('master')}
+                  className="px-4 py-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-700 text-sm font-medium text-slate-200 inline-flex items-center gap-2 transition"
+                >
+                  <ShieldCheck className="w-4 h-4 text-cyan-400" />
+                  Inspect Model Card
+                </button>
               </div>
             </div>
 
