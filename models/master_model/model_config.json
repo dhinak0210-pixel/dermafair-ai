@@ -1,74 +1,11 @@
 {
-  "master_model_name": "dermafair_master_96class_v3",
+  "master_model_name": "dermafair_master_114_v1",
   "selected_architecture": "densenet121",
-  "is_ensemble": false,
-  "num_classes": 96,
-  "dataset": "scin (all-3-view 100+ conditions, SCIN Data Use Public License)",
-  "is_synthetic": false,
-  "img_size": 224,
-  "test_samples": 1643,
-  "test_accuracy": 0.3031,
-  "test_top3_accuracy": 0.5386,
-  "test_top5_accuracy": 0.6245,
-  "test_balanced_accuracy": 0.0473,
-  "test_macro_f1": 0.0505,
-  "test_ece": 0.0585,
-  "ood_energy_threshold_p95": -1.7406,
-  "optimal_T": 0.9919,
-  "model_size_mb": 27.49,
-  "sha256": "0ca83e475f0daeda56991a9c65024eb12bcd028a1b47022aeb62db629a5ddc4a",
-  "fairness": {
-    "subgroups": {
-      "FST_III_IV": {
-        "sample_count": 781,
-        "accuracy": 0.315,
-        "accuracy_ci_95": [
-          0.2834,
-          0.3484
-        ],
-        "precision_macro": 0.0914,
-        "recall_macro": 0.0605,
-        "f1_macro": 0.0658,
-        "ece": 0.0894
-      },
-      "FST_I_II": {
-        "sample_count": 546,
-        "accuracy": 0.2253,
-        "accuracy_ci_95": [
-          0.1922,
-          0.2622
-        ],
-        "precision_macro": 0.0563,
-        "recall_macro": 0.0492,
-        "f1_macro": 0.0465,
-        "ece": 0.0829
-      },
-      "FST_V_VI": {
-        "sample_count": 166,
-        "accuracy": 0.2892,
-        "accuracy_ci_95": [
-          0.2256,
-          0.3623
-        ],
-        "precision_macro": 0.0433,
-        "recall_macro": 0.0454,
-        "f1_macro": 0.0432,
-        "ece": 0.0891
-      },
-      "UNANNOTATED": {
-        "sample_count": 150,
-        "accuracy": 0.54,
-        "accuracy_ci_95": [
-          0.4602,
-          0.6178
-        ],
-        "precision_macro": 0.045,
-        "recall_macro": 0.046,
-        "f1_macro": 0.043,
-        "ece": 0.2372
-      }
-    },
-    "max_min_recall_gap": 0.0151,
-    "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
-  }
+  "num_classes": 117,
+  "dataset": "scin",
+  "test_accuracy": 0.1383,
+  "test_top5_accuracy": 0.4688,
+  "ood_energy_threshold_p95": -1.9347,
+  "model_size_mb": 27.58,
+  "test_macro_f1": 0.4688
 }
