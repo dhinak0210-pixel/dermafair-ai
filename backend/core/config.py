@@ -39,7 +39,10 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         origins = [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip() and o.strip() != "*"]
         if not origins:
-            return ["https://dermafair-ai.vercel.app"]
+            origins = ["https://dermafair-ai.vercel.app"]
+        hf_origin = "https://dhina4213-dermafair-ai.static.hf.space"
+        if hf_origin not in origins:
+            origins.append(hf_origin)
         return origins
 
     @property
