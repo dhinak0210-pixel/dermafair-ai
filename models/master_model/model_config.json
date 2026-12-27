@@ -10,5 +10,59 @@
   "test_macro_f1": 0.0426,
   "test_samples": 593,
   "test_balanced_accuracy": 0.0471,
-  "test_ece": 0.0632
+  "test_ece": 0.0632,
+  "fairness": {
+    "subgroups": {
+      "FST_III_IV": {
+        "sample_count": 250,
+        "accuracy": 0.14,
+        "accuracy_ci_95": [
+          0.1024,
+          0.1885
+        ],
+        "precision_macro": 0.0363,
+        "recall_macro": 0.0505,
+        "f1_macro": 0.039,
+        "ece": 0.0621
+      },
+      "FST_I_II": {
+        "sample_count": 277,
+        "accuracy": 0.1372,
+        "accuracy_ci_95": [
+          0.1016,
+          0.1827
+        ],
+        "precision_macro": 0.0527,
+        "recall_macro": 0.0533,
+        "f1_macro": 0.0516,
+        "ece": 0.0653
+      },
+      "FST_V_VI": {
+        "sample_count": 52,
+        "accuracy": 0.1154,
+        "accuracy_ci_95": [
+          0.054,
+          0.2297
+        ],
+        "precision_macro": 0.0509,
+        "recall_macro": 0.055,
+        "f1_macro": 0.0476,
+        "ece": 0.0993
+      },
+      "UNANNOTATED": {
+        "sample_count": 14,
+        "accuracy": 0.2143,
+        "accuracy_ci_95": [
+          0.0757,
+          0.4759
+        ],
+        "precision_macro": 0.1222,
+        "recall_macro": 0.1167,
+        "f1_macro": 0.0933,
+        "ece": 0.1281
+      }
+    },
+    "max_min_recall_gap": 0.0662,
+    "note": "Subgroup metrics are computed only on available annotations and are not clinical validation."
+  }
 }
