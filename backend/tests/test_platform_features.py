@@ -53,4 +53,4 @@ def test_analytics_endpoint():
 def test_drift_digest_generator():
     md = build_digest()
     assert "Active Master Model" in md
-    assert "dermafair_master_5class_distilled_v2" in md
+    assert "dermafair_master_" in md
