@@ -87,11 +87,12 @@ def run_inference(
     if not quality["valid"]:
         return {"valid": False, "error": quality["error"], "disclaimer": DISCLAIMER}
 
+    named_ckpt = Path(artifacts_dir) / f"{model_name}.pt"
     master_ckpt = Path("models/master_model/model_weights.pt")
-    if master_ckpt.exists():
+    if named_ckpt.exists():
+        ckpt_path = named_ckpt
+    elif master_ckpt.exists():
         ckpt_path = master_ckpt
-    elif (Path(artifacts_dir) / f"{model_name}.pt").exists():
-        ckpt_path = Path(artifacts_dir) / f"{model_name}.pt"
     else:
         return {
             "valid": True,
